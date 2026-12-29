@@ -23,6 +23,7 @@ global.window = {};
 require(path.join(ROOT, "js", "data.js"));
 require(path.join(ROOT, "js", "data-marvel-extra.js"));
 require(path.join(ROOT, "js", "data-dc-extra.js"));
+require(path.join(ROOT, "js", "data-more-chars.js"));
 const { buildPortraitSvg } = require(path.join(ROOT, "js", "portraits.js"));
 
 const rawChars = global.window.BATTLE_HUB_DATA.characters;

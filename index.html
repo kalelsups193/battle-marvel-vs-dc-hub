@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Marvel vs DC — Superhero &amp; Villain Battle Hub</title>
-  <meta name="description" content="Explore iconic Marvel and DC heroes and villains, compare stats side by side, inspect peak multiversal forms, and vote in live community battle polls.">
+  <meta name="description" content="Explore 142 iconic Marvel and DC heroes and villains, 24 legendary weapons, verified comic references, searchable comparison arena, and live battle polls.">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%23e62429'/%3E%3Cstop offset='100%25' stop-color='%230476f2'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Ctext x='32' y='41' text-anchor='middle' font-family='Arial Black,sans-serif' font-size='26' font-weight='900' fill='%23fff'%3EVS%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -12,10 +12,10 @@
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-  <!-- Sticky Navigation Bar -->
+  <!-- Persistent Top Navigation Bar -->
   <header class="site-header" id="site-header">
     <div class="container nav-inner">
-      <a href="#home" class="brand" aria-label="Marvel vs DC Battle Hub Home">
+      <a href="#home" class="brand" data-route="home" aria-label="Marvel vs DC Battle Hub Home">
         <span class="brand-mark" aria-hidden="true">
           <span class="bm-m">M</span><span class="bm-v">VS</span><span class="bm-d">DC</span>
         </span>
@@ -27,14 +27,14 @@
 
       <nav aria-label="Primary navigation">
         <ul class="nav-links" id="nav-links">
-          <li><a href="#home" class="nav-link active" data-nav="home">Home</a></li>
-          <li><a href="#roster" class="nav-link" data-nav="heroes" data-nav-filter="Hero">Heroes</a></li>
-          <li><a href="#roster" class="nav-link" data-nav="villains" data-nav-filter="Villain">Villains</a></li>
-          <li><a href="#rankings" class="nav-link" data-nav="rankings">Power Rankings</a></li>
-          <li><a href="#weapons" class="nav-link" data-nav="weapons">Weapons</a></li>
-          <li><a href="#polls" class="nav-link" data-nav="polls">Live Polls</a></li>
+          <li><a href="#home" class="nav-link active" data-route="home">Home</a></li>
+          <li><a href="#heroes" class="nav-link" data-route="heroes">Heroes</a></li>
+          <li><a href="#villains" class="nav-link" data-route="villains">Villains</a></li>
+          <li><a href="#weapons" class="nav-link" data-route="weapons">Weapons</a></li>
+          <li><a href="#rankings" class="nav-link" data-route="rankings">Power Rankings</a></li>
+          <li><a href="#polls" class="nav-link" data-route="polls">Live Polls</a></li>
           <li>
-            <a href="#compare" class="nav-link nav-link--compare" data-nav="compare">
+            <a href="#compare" class="nav-link nav-link--compare" data-route="compare">
               Compare <span class="nav-badge" id="nav-compare-count">2</span>
             </a>
           </li>
@@ -51,360 +51,490 @@
     </div>
   </header>
 
-  <main>
-    <!-- Hero Section -->
-    <section class="hero" id="home">
-      <div class="hero-bg" aria-hidden="true">
-        <img src="assets/hero-clash.jpg" alt="">
-      </div>
-      <div class="hero-scrim" aria-hidden="true"></div>
-
-      <div class="container hero-content">
-        <div class="hero-eyebrow">
-          <span class="eyebrow-red">Marvel Comics</span>
-          <span>×</span>
-          <span class="eyebrow-blue">DC Universe</span>
+  <main id="app-views">
+    <!-- ==================== VIEW 1: HOME ==================== -->
+    <div class="app-view is-active" data-view="home" id="view-home">
+      <section class="hero" id="home">
+        <div class="hero-bg" aria-hidden="true">
+          <img src="assets/hero-clash.jpg" alt="">
         </div>
+        <div class="hero-scrim" aria-hidden="true"></div>
 
-        <h1 class="hero-title">
-          <span class="marvel-word">Marvel</span><span class="vs-word">VS</span><span class="dc-word">DC</span><br>
-          Battle Hub
-        </h1>
-
-        <p class="hero-desc">
-          Dive into canonical dossiers, powers tables, and peak multiversal forms for the greatest heroes and deadliest villains across both universes. Compare any matchup head-to-head and vote in live community polls.
-        </p>
-
-        <div class="hero-actions">
-          <a href="#roster" class="btn btn-primary" id="hero-cta-roster">Explore Fighter Roster</a>
-          <a href="#compare" class="btn btn-secondary" id="hero-cta-compare">Launch Compare Arena</a>
-          <a href="#polls" class="btn btn-gold" id="hero-cta-polls">Vote in Live Polls</a>
-        </div>
-
-        <div class="hero-stats" aria-label="Database summary">
-          <div class="hero-stat">
-            <strong id="stat-total-chars">126</strong>
-            <span>Iconic Fighters</span>
-          </div>
-          <div class="hero-stat">
-            <strong id="stat-split-counts">71 · 55</strong>
-            <span>Marvel vs DC</span>
-          </div>
-          <div class="hero-stat">
-            <strong id="stat-total-polls">9</strong>
-            <span>Featured Polls</span>
-          </div>
-          <div class="hero-stat">
-            <strong id="stat-total-votes">—</strong>
-            <span>Community Votes</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Character Roster Section -->
-    <section class="section" id="roster" aria-labelledby="roster-heading">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker">Multiverse Roster</span>
-            <h2 class="section-title" id="roster-heading">Heroes &amp; Villains</h2>
-            <p class="section-subtitle">Click any fighter card to open their full origin story, powers table, and most powerful comic form—or pin two fighters straight into the Comparison Arena.</p>
-          </div>
-        </div>
-
-        <div class="toolbar" role="region" aria-label="Roster search and filters">
-          <div class="search-box">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-              <circle cx="11" cy="11" r="8"></circle>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-            <input type="search" id="search-input" class="search-input" placeholder="Search name, alias, power, or multiversal form..." aria-label="Search characters">
-            <button type="button" id="search-clear" class="search-clear" aria-label="Clear search">&times;</button>
+        <div class="container hero-content">
+          <div class="hero-eyebrow">
+            <span class="eyebrow-red">Marvel Comics</span>
+            <span>×</span>
+            <span class="eyebrow-blue">DC Universe</span>
           </div>
 
-          <div class="filter-group" id="filter-group" role="group" aria-label="Filter characters">
-            <button type="button" class="filter-btn active" data-filter="All">All</button>
-            <button type="button" class="filter-btn" data-filter="Marvel">Marvel</button>
-            <button type="button" class="filter-btn" data-filter="DC">DC</button>
-            <button type="button" class="filter-btn" data-filter="Hero">Heroes</button>
-            <button type="button" class="filter-btn" data-filter="Villain">Villains</button>
-            <button type="button" class="filter-btn" data-filter="Antihero / Ally">Antihero / Ally</button>
+          <h1 class="hero-title">
+            <span class="marvel-word">Marvel</span><span class="vs-word">VS</span><span class="dc-word">DC</span><br>
+            Battle Hub
+          </h1>
+
+          <p class="hero-desc">
+            Dive into verified comic dossiers, essential media lists, powers tables, and peak multiversal forms across 142 iconic heroes and villains and 24 legendary weapons. Jump straight into any section below—no endless scrolling required.
+          </p>
+
+          <div class="hero-actions">
+            <a href="#roster" class="btn btn-primary" data-route="roster">Explore All Fighters</a>
+            <a href="#compare" class="btn btn-secondary" data-route="compare">Launch Compare Arena</a>
+            <a href="#weapons" class="btn btn-gold" data-route="weapons">Legendary Weapons</a>
           </div>
 
-          <div class="sort-wrap">
-            <label for="sort-select" class="sort-label">Sort</label>
-            <select id="sort-select" class="select-control">
-              <option value="overall-desc">Power Score (High–Low)</option>
-              <option value="peak-desc">Peak Form (High–Low)</option>
-              <option value="name-asc">Name (A–Z)</option>
-              <option value="strength-desc">Strength</option>
-              <option value="speed-desc">Speed</option>
-              <option value="intelligence-desc">Intelligence</option>
-              <option value="energy-desc">Energy Projection</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="roster-meta">
-          <span id="roster-count">Showing <strong>20</strong> of <strong>20</strong> characters</span>
-          <span id="roster-tip">Tip: Click <strong>+ Compare</strong> on any two cards to load them directly into the Arena.</span>
-        </div>
-
-        <div class="character-grid" id="character-grid"></div>
-      </div>
-    </section>
-
-    <!-- Power Rankings Section -->
-    <section class="section section-alt" id="rankings" aria-labelledby="rankings-heading">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker">Leaderboard</span>
-            <h2 class="section-title" id="rankings-heading">Power Rankings</h2>
-            <p class="section-subtitle">Ranked composite score across Strength, Speed, Durability, Intelligence, Energy Projection, and Combat Skill. Toggle between base canon and peak multiversal forms.</p>
-          </div>
-
-          <div class="rankings-controls">
-            <div class="segmented" role="group" aria-label="Ranking universe filter">
-              <button type="button" class="seg-btn active" data-rank-universe="All">All</button>
-              <button type="button" class="seg-btn" data-rank-universe="Marvel">Marvel</button>
-              <button type="button" class="seg-btn" data-rank-universe="DC">DC</button>
+          <div class="hero-stats" aria-label="Database summary">
+            <div class="hero-stat">
+              <strong id="stat-total-chars">142</strong>
+              <span>Iconic Fighters</span>
             </div>
-
-            <div class="segmented" role="group" aria-label="Ranking form toggle">
-              <button type="button" class="seg-btn active" data-rank-mode="base">Base Form</button>
-              <button type="button" class="seg-btn is-peak" data-rank-mode="peak">Peak Multiversal</button>
+            <div class="hero-stat">
+              <strong id="stat-split-counts">79 · 63</strong>
+              <span>Marvel vs DC</span>
+            </div>
+            <div class="hero-stat">
+              <strong id="stat-total-weapons">24</strong>
+              <span>Legendary Weapons</span>
+            </div>
+            <div class="hero-stat">
+              <strong id="stat-total-votes">—</strong>
+              <span>Community Votes</span>
             </div>
           </div>
         </div>
+      </section>
 
-        <div class="table-card">
-          <div class="table-scroll">
-            <table class="rankings-table" id="rankings-table">
-              <thead>
-                <tr>
-                  <th>Rank</th>
-                  <th>Fighter</th>
-                  <th>Universe</th>
-                  <th>Align</th>
-                  <th style="text-align:center;">STR</th>
-                  <th style="text-align:center;">SPD</th>
-                  <th style="text-align:center;">DUR</th>
-                  <th style="text-align:center;">INT</th>
-                  <th style="text-align:center;">ENE</th>
-                  <th style="text-align:center;">CMB</th>
-                  <th>Overall Score</th>
-                </tr>
-              </thead>
-              <tbody id="rankings-tbody"></tbody>
-            </table>
+      <!-- Home Quick-Access Hub Cards -->
+      <section class="section home-hub-section" aria-label="Explore Battle Hub sections">
+        <div class="container">
+          <div class="hub-grid">
+            <a href="#heroes" class="hub-card hub-card--hero" data-route="heroes">
+              <span class="hub-card-kicker">Roster View</span>
+              <h3>Heroes</h3>
+              <p>Browse iconic Avengers, Justice Leaguers, X-Men, and cosmic defenders.</p>
+              <span class="hub-card-meta" id="hub-heroes-count">78 fighters →</span>
+            </a>
+
+            <a href="#villains" class="hub-card hub-card--villain" data-route="villains">
+              <span class="hub-card-kicker">Roster View</span>
+              <h3>Villains</h3>
+              <p>Inspect tyrants, cosmic eaters, masterminds, and multiversal threats.</p>
+              <span class="hub-card-meta" id="hub-villains-count">39 fighters →</span>
+            </a>
+
+            <a href="#weapons" class="hub-card hub-card--gold" data-route="weapons">
+              <span class="hub-card-kicker">Cosmic Armory</span>
+              <h3>Legendary Weapons</h3>
+              <p>Explore Mjolnir, Infinity Gauntlet, Anti-Life Equation, Mobius Chair &amp; more.</p>
+              <span class="hub-card-meta" id="hub-weapons-count">24 relics →</span>
+            </a>
+
+            <a href="#rankings" class="hub-card hub-card--dc" data-route="rankings">
+              <span class="hub-card-kicker">Leaderboard</span>
+              <h3>Power Rankings</h3>
+              <p>Sort all 142 characters by Base Form or Peak Multiversal power ratings.</p>
+              <span class="hub-card-meta">Open table →</span>
+            </a>
+
+            <a href="#polls" class="hub-card hub-card--marvel" data-route="polls">
+              <span class="hub-card-kicker">Community</span>
+              <h3>Live Battle Polls</h3>
+              <p>Vote in 9 dream matchups with animated results saved in your browser.</p>
+              <span class="hub-card-meta" id="hub-polls-count">9 active polls →</span>
+            </a>
+
+            <a href="#compare" class="hub-card hub-card--clash" data-route="compare">
+              <span class="hub-card-kicker">Head-to-Head</span>
+              <h3>Comparison Arena</h3>
+              <p>Use searchable autocomplete pickers, swap corners, and simulate verdicts.</p>
+              <span class="hub-card-meta">Launch Arena →</span>
+            </a>
+
+            <a href="#comments" class="hub-card hub-card--comments" data-route="comments">
+              <span class="hub-card-kicker">Discussion</span>
+              <h3>Fan Comments &amp; Debates</h3>
+              <p>Post your matchup takes, tag favorite fighters, and like community picks.</p>
+              <span class="hub-card-meta" id="hub-comments-count">4 comments →</span>
+            </a>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
 
-    <!-- Legendary Weapons Section -->
-    <section class="section" id="weapons" aria-labelledby="weapons-heading">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker">Cosmic Armory</span>
-            <h2 class="section-title" id="weapons-heading">Legendary Weapons</h2>
-            <p class="section-subtitle">Explore the most devastating artifacts, divine blades, cosmic engines, and conceptual weapons across Marvel and DC. Click any weapon for full origin lore, abilities table, and clickable wielders.</p>
+    <!-- ==================== VIEW 2: ROSTER (#heroes, #villains, #roster) ==================== -->
+    <div class="app-view" data-view="roster" id="view-roster" hidden>
+      <section class="section" id="roster" aria-labelledby="roster-heading">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <span class="section-kicker" id="roster-kicker">Multiverse Roster</span>
+              <h1 class="section-title" id="roster-heading">Heroes &amp; Villains</h1>
+              <p class="section-subtitle" id="roster-subtitle">Click any fighter card to inspect origin lore, key comic issues, essential media appearances, verified sources, powers tables, and peak multiversal forms.</p>
+            </div>
           </div>
-          <div class="polls-summary-pill">
-            <span class="live-dot" style="background:var(--gold); box-shadow:0 0 10px rgba(245,184,65,0.8);" aria-hidden="true"></span>
-            <span id="weapons-count-pill">24 artifacts</span>
+
+          <div class="toolbar" role="region" aria-label="Roster search and filters">
+            <div class="search-box">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input type="search" id="search-input" class="search-input" placeholder="Search name, alias, power, or multiversal form..." aria-label="Search characters">
+              <button type="button" id="search-clear" class="search-clear" aria-label="Clear search">&times;</button>
+            </div>
+
+            <div class="filter-group" id="filter-group" role="group" aria-label="Filter characters">
+              <button type="button" class="filter-btn active" data-filter="All">All</button>
+              <button type="button" class="filter-btn" data-filter="Marvel">Marvel</button>
+              <button type="button" class="filter-btn" data-filter="DC">DC</button>
+              <button type="button" class="filter-btn" data-filter="Hero">Heroes</button>
+              <button type="button" class="filter-btn" data-filter="Villain">Villains</button>
+              <button type="button" class="filter-btn" data-filter="Antihero / Ally">Antihero / Ally</button>
+            </div>
+
+            <div class="sort-wrap">
+              <label for="sort-select" class="sort-label">Sort</label>
+              <select id="sort-select" class="select-control">
+                <option value="overall-desc">Power Score (High–Low)</option>
+                <option value="peak-desc">Peak Form (High–Low)</option>
+                <option value="name-asc">Name (A–Z)</option>
+                <option value="strength-desc">Strength</option>
+                <option value="speed-desc">Speed</option>
+                <option value="intelligence-desc">Intelligence</option>
+                <option value="energy-desc">Energy Projection</option>
+              </select>
+            </div>
           </div>
+
+          <div class="roster-meta">
+            <span id="roster-count">Showing <strong>142</strong> of <strong>142</strong> characters</span>
+            <span>Tip: Click <strong>+ Compare</strong> on any two cards to load them directly into the Arena.</span>
+          </div>
+
+          <div class="character-grid" id="character-grid"></div>
         </div>
+      </section>
+    </div>
 
-        <div class="toolbar" role="region" aria-label="Weapons search and filters">
-          <div class="search-box">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-              <circle cx="11" cy="11" r="8"></circle>
-              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-            </svg>
-            <input type="search" id="weapon-search-input" class="search-input" placeholder="Search weapon name, creator, or wielder..." aria-label="Search legendary weapons">
-            <button type="button" id="weapon-search-clear" class="search-clear" aria-label="Clear weapon search">&times;</button>
+    <!-- ==================== VIEW 3: LEGENDARY WEAPONS ==================== -->
+    <div class="app-view" data-view="weapons" id="view-weapons" hidden>
+      <section class="section" id="weapons" aria-labelledby="weapons-heading">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <span class="section-kicker">Cosmic Armory</span>
+              <h1 class="section-title" id="weapons-heading">Legendary Weapons</h1>
+              <p class="section-subtitle">Explore the most devastating artifacts, divine blades, cosmic engines, and conceptual weapons across Marvel and DC. Click any weapon for origin lore, clickable wielders, key issues, and verified sources.</p>
+            </div>
+            <div class="polls-summary-pill">
+              <span class="live-dot" style="background:var(--gold); box-shadow:0 0 10px rgba(245,184,65,0.8);" aria-hidden="true"></span>
+              <span id="weapons-count-pill">24 artifacts</span>
+            </div>
           </div>
 
-          <div class="filter-group" id="weapon-filter-group" role="group" aria-label="Filter weapons">
-            <button type="button" class="filter-btn active" data-weapon-filter="All">All</button>
-            <button type="button" class="filter-btn" data-weapon-filter="Marvel">Marvel</button>
-            <button type="button" class="filter-btn" data-weapon-filter="DC">DC</button>
-            <button type="button" class="filter-btn" data-weapon-filter="Cosmic">Cosmic</button>
-            <button type="button" class="filter-btn" data-weapon-filter="Divine">Divine</button>
-            <button type="button" class="filter-btn" data-weapon-filter="Tech">Tech</button>
+          <div class="toolbar" role="region" aria-label="Weapons search and filters">
+            <div class="search-box">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input type="search" id="weapon-search-input" class="search-input" placeholder="Search weapon name, creator, or wielder..." aria-label="Search legendary weapons">
+              <button type="button" id="weapon-search-clear" class="search-clear" aria-label="Clear weapon search">&times;</button>
+            </div>
+
+            <div class="filter-group" id="weapon-filter-group" role="group" aria-label="Filter weapons">
+              <button type="button" class="filter-btn active" data-weapon-filter="All">All</button>
+              <button type="button" class="filter-btn" data-weapon-filter="Marvel">Marvel</button>
+              <button type="button" class="filter-btn" data-weapon-filter="DC">DC</button>
+              <button type="button" class="filter-btn" data-weapon-filter="Cosmic">Cosmic</button>
+              <button type="button" class="filter-btn" data-weapon-filter="Divine">Divine</button>
+              <button type="button" class="filter-btn" data-weapon-filter="Tech">Tech</button>
+            </div>
           </div>
+
+          <div class="roster-meta">
+            <span id="weapons-count">Showing <strong>24</strong> of <strong>24</strong> legendary weapons</span>
+            <span>Drop custom art into <code style="color:var(--gold);">assets/weapons/</code> &amp; run <code style="color:var(--gold);">node scripts/sync-weapons.js</code></span>
+          </div>
+
+          <div class="weapons-grid" id="weapons-grid"></div>
         </div>
+      </section>
+    </div>
 
-        <div class="roster-meta">
-          <span id="weapons-count">Showing <strong>24</strong> of <strong>24</strong> legendary weapons</span>
-          <span>Drop custom art into <code style="color:var(--gold);">assets/weapons/</code> &amp; run <code style="color:var(--gold);">node scripts/sync-weapons.js</code></span>
-        </div>
+    <!-- ==================== VIEW 4: POWER RANKINGS ==================== -->
+    <div class="app-view" data-view="rankings" id="view-rankings" hidden>
+      <section class="section" id="rankings" aria-labelledby="rankings-heading">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <span class="section-kicker">Leaderboard</span>
+              <h1 class="section-title" id="rankings-heading">Power Rankings</h1>
+              <p class="section-subtitle">Ranked composite score across Strength, Speed, Durability, Intelligence, Energy Projection, and Combat Skill. Toggle between base canon and peak multiversal forms.</p>
+            </div>
 
-        <div class="weapons-grid" id="weapons-grid"></div>
-      </div>
-    </section>
-
-    <!-- Live Battle Polls Section -->
-    <section class="section section-alt" id="polls" aria-labelledby="polls-heading">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker">Community Verdict</span>
-            <h2 class="section-title" id="polls-heading">Live Battle Polls</h2>
-            <p class="section-subtitle">Cast one-click votes on iconic dream matchups. Results animate instantaneously and your votes persist locally across refreshes with a Change Vote option.</p>
-          </div>
-          <div class="polls-summary-pill">
-            <span class="live-dot" aria-hidden="true"></span>
-            <span id="polls-user-summary">0 / 6 voted by you</span>
-          </div>
-        </div>
-
-        <div class="polls-grid" id="polls-grid"></div>
-      </div>
-    </section>
-
-    <!-- Interactive Comparison Arena Section -->
-    <section class="section section-alt" id="compare" aria-labelledby="compare-heading">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker">Head-to-Head Simulator</span>
-            <h2 class="section-title" id="compare-heading">Comparison Arena</h2>
-            <p class="section-subtitle">Pit any two fighters—Hero vs Hero, Villain vs Villain, or Marvel vs DC—against each other with side-by-side stats, peak form matchups, a dynamic verdict, and instant voting.</p>
-          </div>
-        </div>
-
-        <div class="arena-shell" id="arena-shell">
-          <div class="arena-controls">
-            <div class="picker-group">
-              <label for="compare-select-left" class="picker-label">Fighter 01 (Red / Left Corner)</label>
-              <div class="picker-row">
-                <select id="compare-select-left" class="select-control" aria-label="Select first fighter"></select>
-                <button type="button" class="btn btn-secondary btn-sm" id="picker-open-left">Browse Cards</button>
+            <div class="rankings-controls">
+              <div class="segmented" role="group" aria-label="Ranking universe filter">
+                <button type="button" class="seg-btn active" data-rank-universe="All">All</button>
+                <button type="button" class="seg-btn" data-rank-universe="Marvel">Marvel</button>
+                <button type="button" class="seg-btn" data-rank-universe="DC">DC</button>
               </div>
-            </div>
 
-            <div class="arena-mid-actions">
-              <button type="button" class="btn-icon" id="arena-swap-btn" title="Swap fighters" aria-label="Swap fighters">⇄</button>
-              <button type="button" class="btn btn-secondary btn-sm" id="arena-random-btn">Random Fight</button>
-            </div>
-
-            <div class="picker-group">
-              <label for="compare-select-right" class="picker-label">Fighter 02 (Blue / Right Corner)</label>
-              <div class="picker-row">
-                <select id="compare-select-right" class="select-control" aria-label="Select second fighter"></select>
-                <button type="button" class="btn btn-secondary btn-sm" id="picker-open-right">Browse Cards</button>
+              <div class="segmented" role="group" aria-label="Ranking form toggle">
+                <button type="button" class="seg-btn active" data-rank-mode="base">Base Form</button>
+                <button type="button" class="seg-btn is-peak" data-rank-mode="peak">Peak Multiversal</button>
               </div>
             </div>
           </div>
 
-          <div class="arena-mode-bar">
-            <div class="segmented" role="group" aria-label="Comparison power mode">
-              <button type="button" class="seg-btn active" id="arena-mode-base" data-arena-mode="base">Standard Base Form</button>
-              <button type="button" class="seg-btn is-peak" id="arena-mode-peak" data-arena-mode="peak">Most Powerful Form</button>
+          <div class="table-card">
+            <div class="table-scroll">
+              <table class="rankings-table" id="rankings-table">
+                <thead>
+                  <tr>
+                    <th>Rank</th>
+                    <th>Fighter</th>
+                    <th>Universe</th>
+                    <th>Align</th>
+                    <th style="text-align:center;">STR</th>
+                    <th style="text-align:center;">SPD</th>
+                    <th style="text-align:center;">DUR</th>
+                    <th style="text-align:center;">INT</th>
+                    <th style="text-align:center;">ENE</th>
+                    <th style="text-align:center;">CMB</th>
+                    <th>Overall Score</th>
+                  </tr>
+                </thead>
+                <tbody id="rankings-tbody"></tbody>
+              </table>
             </div>
-            <span class="arena-mode-note" id="arena-mode-note">Comparing standard canon power ratings across all 6 combat pillars.</span>
-          </div>
-
-          <!-- Dynamically populated matchup UI -->
-          <div id="arena-stage"></div>
-        </div>
-      </div>
-    </section>
-    <!-- Community Comment Section -->
-    <section class="section" id="comments" aria-labelledby="comments-heading">
-      <div class="container">
-        <div class="section-head">
-          <div>
-            <span class="section-kicker">Battle Talk</span>
-            <h2 class="section-title" id="comments-heading">Fan Comments &amp; Debates</h2>
-            <p class="section-subtitle">Drop your dream matchup verdicts, hot takes on peak multiversal forms, or tag your favorite Marvel and DC fighters below. Comments save locally in your browser.</p>
-          </div>
-          <div class="polls-summary-pill">
-            <span class="live-dot" aria-hidden="true"></span>
-            <span id="comments-count-pill">4 comments</span>
           </div>
         </div>
+      </section>
+    </div>
 
-        <div class="comments-layout">
-          <!-- Post New Comment Form -->
-          <form class="comment-form-card" id="comment-form" novalidate>
-            <h3 class="comment-form-title">Join the Debate</h3>
+    <!-- ==================== VIEW 5: LIVE POLLS ==================== -->
+    <div class="app-view" data-view="polls" id="view-polls" hidden>
+      <section class="section" id="polls" aria-labelledby="polls-heading">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <span class="section-kicker">Community Verdict</span>
+              <h1 class="section-title" id="polls-heading">Live Battle Polls</h1>
+              <p class="section-subtitle">Cast one-click votes on iconic dream matchups. Results animate instantaneously and your votes persist locally across refreshes with a Change Vote option.</p>
+            </div>
+            <div class="polls-summary-pill">
+              <span class="live-dot" aria-hidden="true"></span>
+              <span id="polls-user-summary">0 / 9 voted by you</span>
+            </div>
+          </div>
 
-            <div class="form-field">
-              <label for="comment-author" class="form-label">Display Name</label>
-              <input type="text" id="comment-author" class="search-input form-input-plain" placeholder="e.g., CosmicFan_99" maxlength="40" required>
+          <div class="polls-grid" id="polls-grid"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== VIEW 6: COMPARISON ARENA ==================== -->
+    <div class="app-view" data-view="compare" id="view-compare" hidden>
+      <section class="section" id="compare" aria-labelledby="compare-heading">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <span class="section-kicker">Head-to-Head Simulator</span>
+              <h1 class="section-title" id="compare-heading">Comparison Arena</h1>
+              <p class="section-subtitle">Search and pick any two fighters with instant thumbnail autocomplete—filter by Marvel, DC, Hero, Villain, or Antihero—then compare stats, peak forms, and vote live.</p>
+            </div>
+          </div>
+
+          <div class="arena-shell" id="arena-shell">
+            <div class="arena-controls">
+              <!-- Searchable Combobox: Fighter 1 -->
+              <div class="picker-group">
+                <label for="combo-input-left" class="picker-label">Fighter 01 (Left Corner)</label>
+                <div class="combo-wrap" data-side="left" id="combo-wrap-left">
+                  <div class="combo-input-box">
+                    <img id="combo-thumb-left" class="combo-selected-thumb" src="assets/characters/superman.svg" alt="">
+                    <input
+                      type="text"
+                      id="combo-input-left"
+                      class="combo-input"
+                      role="combobox"
+                      aria-autocomplete="list"
+                      aria-expanded="false"
+                      aria-controls="combo-list-left"
+                      placeholder="Type to search Fighter 1..."
+                      autocomplete="off"
+                    >
+                    <button type="button" class="combo-chevron" data-combo-toggle="left" aria-label="Toggle Fighter 1 options">▾</button>
+                  </div>
+                  <div class="combo-dropdown" id="combo-dropdown-left" hidden>
+                    <div class="combo-quick-filters" data-combo-filters="left">
+                      <button type="button" class="combo-chip active" data-cf="All">All</button>
+                      <button type="button" class="combo-chip" data-cf="Marvel">Marvel</button>
+                      <button type="button" class="combo-chip" data-cf="DC">DC</button>
+                      <button type="button" class="combo-chip" data-cf="Hero">Hero</button>
+                      <button type="button" class="combo-chip" data-cf="Villain">Villain</button>
+                      <button type="button" class="combo-chip" data-cf="Antihero / Ally">Antihero</button>
+                    </div>
+                    <ul class="combo-list" id="combo-list-left" role="listbox" aria-label="Fighter 1 suggestions"></ul>
+                  </div>
+                </div>
+                <div class="picker-sub-actions">
+                  <button type="button" class="btn btn-secondary btn-sm" id="picker-open-left">Browse Card Grid</button>
+                </div>
+              </div>
+
+              <!-- Quick Swap & Random Controls -->
+              <div class="arena-mid-actions">
+                <button type="button" class="btn btn-swap" id="arena-swap-btn" title="Swap Fighters" aria-label="Swap Fighters">
+                  <span aria-hidden="true">⇄</span>
+                  <span>Swap</span>
+                </button>
+                <button type="button" class="btn btn-secondary btn-sm" id="arena-random-btn">Random Fight</button>
+              </div>
+
+              <!-- Searchable Combobox: Fighter 2 -->
+              <div class="picker-group">
+                <label for="combo-input-right" class="picker-label">Fighter 02 (Right Corner)</label>
+                <div class="combo-wrap" data-side="right" id="combo-wrap-right">
+                  <div class="combo-input-box">
+                    <img id="combo-thumb-right" class="combo-selected-thumb" src="assets/characters/doctor-doom.svg" alt="">
+                    <input
+                      type="text"
+                      id="combo-input-right"
+                      class="combo-input"
+                      role="combobox"
+                      aria-autocomplete="list"
+                      aria-expanded="false"
+                      aria-controls="combo-list-right"
+                      placeholder="Type to search Fighter 2..."
+                      autocomplete="off"
+                    >
+                    <button type="button" class="combo-chevron" data-combo-toggle="right" aria-label="Toggle Fighter 2 options">▾</button>
+                  </div>
+                  <div class="combo-dropdown" id="combo-dropdown-right" hidden>
+                    <div class="combo-quick-filters" data-combo-filters="right">
+                      <button type="button" class="combo-chip active" data-cf="All">All</button>
+                      <button type="button" class="combo-chip" data-cf="Marvel">Marvel</button>
+                      <button type="button" class="combo-chip" data-cf="DC">DC</button>
+                      <button type="button" class="combo-chip" data-cf="Hero">Hero</button>
+                      <button type="button" class="combo-chip" data-cf="Villain">Villain</button>
+                      <button type="button" class="combo-chip" data-cf="Antihero / Ally">Antihero</button>
+                    </div>
+                    <ul class="combo-list" id="combo-list-right" role="listbox" aria-label="Fighter 2 suggestions"></ul>
+                  </div>
+                </div>
+                <div class="picker-sub-actions">
+                  <button type="button" class="btn btn-secondary btn-sm" id="picker-open-right">Browse Card Grid</button>
+                </div>
+              </div>
             </div>
 
-            <div class="form-row-2">
+            <div class="arena-mode-bar">
+              <div class="segmented" role="group" aria-label="Comparison power mode">
+                <button type="button" class="seg-btn active" id="arena-mode-base" data-arena-mode="base">Standard Base Form</button>
+                <button type="button" class="seg-btn is-peak" id="arena-mode-peak" data-arena-mode="peak">Most Powerful Form</button>
+              </div>
+              <span class="arena-mode-note" id="arena-mode-note">Comparing standard canon power ratings across all 6 combat pillars.</span>
+            </div>
+
+            <!-- Dynamically populated matchup UI -->
+            <div id="arena-stage"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== VIEW 7: FAN COMMENTS ==================== -->
+    <div class="app-view" data-view="comments" id="view-comments" hidden>
+      <section class="section" id="comments" aria-labelledby="comments-heading">
+        <div class="container">
+          <div class="section-head">
+            <div>
+              <span class="section-kicker">Battle Talk</span>
+              <h1 class="section-title" id="comments-heading">Fan Comments &amp; Debates</h1>
+              <p class="section-subtitle">Drop your dream matchup verdicts, hot takes on peak multiversal forms, or tag your favorite Marvel and DC fighters below. Comments save locally in your browser.</p>
+            </div>
+            <div class="polls-summary-pill">
+              <span class="live-dot" aria-hidden="true"></span>
+              <span id="comments-count-pill">4 comments</span>
+            </div>
+          </div>
+
+          <div class="comments-layout">
+            <form class="comment-form-card" id="comment-form" novalidate>
+              <h2 class="comment-form-title">Join the Debate</h2>
+
               <div class="form-field">
-                <label for="comment-team" class="form-label">Allegiance</label>
-                <select id="comment-team" class="select-control" style="width:100%;">
-                  <option value="Neutral">Neutral Judge</option>
-                  <option value="Marvel">Team Marvel</option>
-                  <option value="DC">Team DC</option>
-                </select>
+                <label for="comment-author" class="form-label">Display Name</label>
+                <input type="text" id="comment-author" class="search-input form-input-plain" placeholder="e.g., CosmicFan_99" maxlength="40" required>
+              </div>
+
+              <div class="form-row-2">
+                <div class="form-field">
+                  <label for="comment-team" class="form-label">Allegiance</label>
+                  <select id="comment-team" class="select-control" style="width:100%;">
+                    <option value="Neutral">Neutral Judge</option>
+                    <option value="Marvel">Team Marvel</option>
+                    <option value="DC">Team DC</option>
+                  </select>
+                </div>
+
+                <div class="form-field">
+                  <label for="comment-fighter" class="form-label">Tag Fighter</label>
+                  <select id="comment-fighter" class="select-control" style="width:100%;">
+                    <option value="">None</option>
+                  </select>
+                </div>
               </div>
 
               <div class="form-field">
-                <label for="comment-fighter" class="form-label">Tag Fighter (Optional)</label>
-                <select id="comment-fighter" class="select-control" style="width:100%;">
-                  <option value="">— No specific fighter —</option>
-                </select>
+                <label for="comment-text" class="form-label">Your Take</label>
+                <textarea id="comment-text" class="comment-textarea" rows="4" maxlength="600" placeholder="Who really wins: Void-Merged Sentry vs Superman, or Deadpool vs Deathstroke? Explain your pick..." required></textarea>
+                <span class="char-counter" id="comment-char-counter">0 / 600</span>
               </div>
-            </div>
 
-            <div class="form-field">
-              <label for="comment-text" class="form-label">Your Take</label>
-              <textarea id="comment-text" class="comment-textarea" rows="4" maxlength="600" placeholder="Who really wins: Void-Merged Sentry vs Superman, or Deadpool vs Deathstroke? Explain your pick..." required></textarea>
-              <span class="char-counter" id="comment-char-counter">0 / 600</span>
-            </div>
+              <p class="form-error" id="comment-error" role="alert"></p>
 
-            <p class="form-error" id="comment-error" role="alert"></p>
+              <button type="submit" class="btn btn-primary" style="width:100%;">Post Comment</button>
+            </form>
 
-            <button type="submit" class="btn btn-primary" style="width:100%;">Post Comment</button>
-          </form>
-
-          <!-- Comment Feed -->
-          <div class="comments-feed-wrap">
-            <div class="comments-toolbar">
-              <span class="comments-feed-label">Recent Takes</span>
-              <div class="segmented" role="group" aria-label="Sort comments">
-                <button type="button" class="seg-btn active" data-comment-sort="newest">Newest</button>
-                <button type="button" class="seg-btn" data-comment-sort="likes">Most Liked</button>
+            <div class="comments-feed-wrap">
+              <div class="comments-toolbar">
+                <span class="comments-feed-label">Recent Takes</span>
+                <div class="segmented" role="group" aria-label="Sort comments">
+                  <button type="button" class="seg-btn active" data-comment-sort="newest">Newest</button>
+                  <button type="button" class="seg-btn" data-comment-sort="likes">Most Liked</button>
+                </div>
               </div>
+              <div class="comments-list" id="comments-list"></div>
             </div>
-            <div class="comments-list" id="comments-list"></div>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
+    </div>
   </main>
 
-  <!-- Site Footer -->
+  <!-- Persistent Site Footer -->
   <footer class="site-footer">
     <div class="container footer-inner">
       <div class="footer-copy">
-        <strong style="color:#fff;">Marvel vs DC Battle Hub</strong> — Built as a fan-made interactive comparison hub using clean HTML, CSS, and JavaScript. Character names and lore belong to their respective publishers. Stylized SVG portraits are bundled by default; drop local image files into <code style="color:#f5b841;">assets/characters/</code> and run <code style="color:#f5b841;">node scripts/sync-images.js</code> anytime.
+        <strong style="color:#fff;">Marvel vs DC Battle Hub</strong> — Built as a fan-made interactive comparison hub using clean HTML, CSS, and JavaScript. Character names and lore belong to their respective publishers. Stylized SVG portraits are bundled by default; drop local image files into <code style="color:#f5b841;">assets/characters/</code> or <code style="color:#f5b841;">assets/weapons/</code> anytime.
       </div>
       <div class="footer-links">
-        <a href="#home">Home</a>
-        <a href="#roster">Roster</a>
-        <a href="#rankings">Rankings</a>
-        <a href="#weapons">Weapons</a>
-        <a href="#polls">Live Polls</a>
-        <a href="#compare">Compare</a>
-        <a href="#comments">Comments</a>
+        <a href="#home" data-route="home">Home</a>
+        <a href="#heroes" data-route="heroes">Heroes</a>
+        <a href="#villains" data-route="villains">Villains</a>
+        <a href="#weapons" data-route="weapons">Weapons</a>
+        <a href="#rankings" data-route="rankings">Rankings</a>
+        <a href="#polls" data-route="polls">Live Polls</a>
+        <a href="#compare" data-route="compare">Compare</a>
+        <a href="#comments" data-route="comments">Comments</a>
       </div>
     </div>
   </footer>
 
   <!-- Floating Compare Icon Button -->
-  <button type="button" class="fab-compare" id="fab-compare" aria-label="Jump to Comparison Arena">
+  <button type="button" class="fab-compare" id="fab-compare" aria-label="Open Comparison Arena">
     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <path d="M16 3h5v5"></path>
       <path d="M4 20L21 3"></path>
@@ -450,7 +580,9 @@
   <script src="js/data.js"></script>
   <script src="js/data-marvel-extra.js"></script>
   <script src="js/data-dc-extra.js"></script>
+  <script src="js/data-more-chars.js"></script>
   <script src="js/data-weapons.js"></script>
+  <script src="js/data-enrichment.js"></script>
   <script src="js/image-manifest.js"></script>
   <script src="js/weapon-image-manifest.js"></script>
   <script src="js/portraits.js"></script>

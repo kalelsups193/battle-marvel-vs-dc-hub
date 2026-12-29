@@ -265,11 +265,25 @@
   function renderHeroStats() {
     const marvelCount = CHARACTERS.filter((c) => c.universe === "Marvel").length;
     const dcCount = CHARACTERS.filter((c) => c.universe === "DC").length;
-    document.getElementById("stat-total-chars").textContent = String(CHARACTERS.length);
-    const splitEl = document.getElementById("stat-split-counts");
-    if (splitEl) splitEl.textContent = `${marvelCount} · ${dcCount}`;
-    document.getElementById("stat-total-polls").textContent = String(POLLS.length);
-    document.getElementById("stat-total-votes").textContent = formatNumber(getTotalCommunityVotes());
+    const heroCount = CHARACTERS.filter((c) => c.alignment === "Hero").length;
+    const villainCount = CHARACTERS.filter((c) => c.alignment === "Villain").length;
+
+    const setTxt = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = val;
+    };
+
+    setTxt("stat-total-chars", String(CHARACTERS.length));
+    setTxt("stat-split-counts", `${marvelCount} · ${dcCount}`);
+    setTxt("stat-total-weapons", String(WEAPONS.length));
+    setTxt("stat-total-polls", String(POLLS.length));
+    setTxt("stat-total-votes", formatNumber(getTotalCommunityVotes()));
+
+    setTxt("hub-heroes-count", `${heroCount} fighters →`);
+    setTxt("hub-villains-count", `${villainCount} fighters →`);
+    setTxt("hub-weapons-count", `${WEAPONS.length} relics →`);
+    setTxt("hub-polls-count", `${POLLS.length} active polls →`);
+    setTxt("hub-comments-count", `${state.comments.length} ${state.comments.length === 1 ? "comment" : "comments"} →`);
   }
 
   /* -------------------- Render Character Roster -------------------- */
@@ -586,27 +600,225 @@
     bindAllFallbackImages(grid);
   }
 
-  /* -------------------- Comparison Arena -------------------- */
-  function populateArenaDropdowns() {
-    const leftSel = document.getElementById("compare-select-left");
-    const rightSel = document.getElementById("compare-select-right");
-    const sorted = [...CHARACTERS].sort((a, b) => a.name.localeCompare(b.name));
+  /* -------------------- Comparison Arena Searchable Comboboxes -------------------- */
+  const comboState = {
+    left: { filter: "All", query: "", focusIdx: -1, open: false },
+    right: { filter: "All", query: "", focusIdx: -1, open: false }
+  };
 
-    const optionsHtml = sorted
-      .map(
-        (c) =>
-          `<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)} (${escapeHtml(c.universe)} · ${escapeHtml(c.alignment)})</option>`
-      )
+  function getComboMatches(side) {
+    const st = comboState[side];
+    const q = (st.query || "").trim().toLowerCase();
+    return CHARACTERS.filter((c) => {
+      if (st.filter === "Marvel" && c.universe !== "Marvel") return false;
+      if (st.filter === "DC" && c.universe !== "DC") return false;
+      if (st.filter === "Hero" && c.alignment !== "Hero") return false;
+      if (st.filter === "Villain" && c.alignment !== "Villain") return false;
+      if (st.filter === "Antihero / Ally" && c.alignment !== "Antihero / Ally") return false;
+      if (!q) return true;
+      const hay = `${c.name} ${c.alias} ${c.universe} ${c.alignment} ${c.tier}`.toLowerCase();
+      return hay.includes(q);
+    }).sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  function renderComboList(side) {
+    const listEl = document.getElementById(`combo-list-${side}`);
+    if (!listEl) return;
+    const selectedId = side === "left" ? state.arenaLeftId : state.arenaRightId;
+    const matches = getComboMatches(side);
+
+    if (!matches.length) {
+      listEl.innerHTML = `<li class="combo-empty">No matching fighters found. Try another name or filter.</li>`;
+      return;
+    }
+
+    if (comboState[side].focusIdx >= matches.length) comboState[side].focusIdx = 0;
+
+    listEl.innerHTML = matches
+      .map((c, idx) => {
+        const isSel = c.id === selectedId;
+        const isFoc = idx === comboState[side].focusIdx;
+        const ovr = getOverallScore(c, state.arenaMode).toFixed(1);
+        return `
+        <li
+          class="combo-option ${isSel ? "is-selected" : ""} ${isFoc ? "is-focused" : ""}"
+          role="option"
+          aria-selected="${isSel}"
+          data-combo-side="${side}"
+          data-combo-id="${escapeHtml(c.id)}"
+        >
+          <img class="combo-option-thumb" src="${escapeHtml(c.imageUrl)}" alt="" loading="lazy" data-char-id="${escapeHtml(c.id)}">
+          <div class="combo-option-info">
+            <strong>${escapeHtml(c.name)}</strong>
+            <span>${escapeHtml(c.alias)} · ${escapeHtml(c.alignment)}</span>
+          </div>
+          <div class="combo-option-meta">
+            <span class="badge ${universeBadgeClass(c.universe)}">${escapeHtml(c.universe)}</span>
+            <span class="combo-option-ovr">${ovr} OVR</span>
+          </div>
+        </li>`;
+      })
       .join("");
 
-    leftSel.innerHTML = optionsHtml;
-    rightSel.innerHTML = optionsHtml;
+    bindAllFallbackImages(listEl);
+
+    const focusedEl = listEl.querySelector(".combo-option.is-focused");
+    if (focusedEl && typeof focusedEl.scrollIntoView === "function") {
+      focusedEl.scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  function openCombo(side) {
+    const other = side === "left" ? "right" : "left";
+    closeCombo(other);
+    const dd = document.getElementById(`combo-dropdown-${side}`);
+    const input = document.getElementById(`combo-input-${side}`);
+    if (!dd || !input) return;
+    comboState[side].open = true;
+    comboState[side].query = "";
+    comboState[side].focusIdx = -1;
+    dd.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+    renderComboList(side);
+  }
+
+  function closeCombo(side) {
+    const dd = document.getElementById(`combo-dropdown-${side}`);
+    const input = document.getElementById(`combo-input-${side}`);
+    if (!dd || !input) return;
+    comboState[side].open = false;
+    comboState[side].focusIdx = -1;
+    dd.hidden = true;
+    input.setAttribute("aria-expanded", "false");
+    const chosen = getChar(side === "left" ? state.arenaLeftId : state.arenaRightId);
+    if (chosen) input.value = chosen.name;
+  }
+
+  function selectComboFighter(side, charId) {
+    if (side === "left") state.arenaLeftId = charId;
+    else state.arenaRightId = charId;
+    state.pinnedIds = [state.arenaLeftId, state.arenaRightId];
     syncArenaDropdowns();
+    closeCombo(side);
+    updateCompareCountBadges();
+    renderRoster();
+    renderArena();
+    showToast(`Loaded ${getChar(charId).name} into ${side === "left" ? "Left" : "Right"} corner.`);
+  }
+
+  function populateArenaDropdowns() {
+    syncArenaDropdowns();
+    ["left", "right"].forEach((side) => {
+      const wrap = document.getElementById(`combo-wrap-${side}`);
+      const input = document.getElementById(`combo-input-${side}`);
+      const toggle = document.querySelector(`[data-combo-toggle="${side}"]`);
+      const filterBar = document.querySelector(`[data-combo-filters="${side}"]`);
+      const listEl = document.getElementById(`combo-list-${side}`);
+      if (!wrap || !input) return;
+
+      input.addEventListener("focus", () => {
+        input.select();
+        openCombo(side);
+      });
+
+      input.addEventListener("input", () => {
+        if (!comboState[side].open) {
+          document.getElementById(`combo-dropdown-${side}`).hidden = false;
+          comboState[side].open = true;
+          input.setAttribute("aria-expanded", "true");
+        }
+        comboState[side].query = input.value;
+        comboState[side].focusIdx = 0;
+        renderComboList(side);
+      });
+
+      input.addEventListener("keydown", (e) => {
+        const matches = getComboMatches(side);
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          if (!comboState[side].open) openCombo(side);
+          comboState[side].focusIdx = matches.length
+            ? (comboState[side].focusIdx + 1) % matches.length
+            : -1;
+          renderComboList(side);
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          if (!comboState[side].open) openCombo(side);
+          comboState[side].focusIdx = matches.length
+            ? (comboState[side].focusIdx - 1 + matches.length) % matches.length
+            : -1;
+          renderComboList(side);
+        } else if (e.key === "Enter") {
+          if (comboState[side].open && matches.length) {
+            e.preventDefault();
+            const pick = matches[comboState[side].focusIdx >= 0 ? comboState[side].focusIdx : 0];
+            if (pick) selectComboFighter(side, pick.id);
+          }
+        } else if (e.key === "Escape") {
+          closeCombo(side);
+          input.blur();
+        }
+      });
+
+      if (toggle) {
+        toggle.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (comboState[side].open) closeCombo(side);
+          else {
+            input.focus();
+            openCombo(side);
+          }
+        });
+      }
+
+      if (filterBar) {
+        filterBar.addEventListener("click", (e) => {
+          const chip = e.target.closest(".combo-chip");
+          if (!chip) return;
+          comboState[side].filter = chip.dataset.cf;
+          comboState[side].focusIdx = 0;
+          filterBar.querySelectorAll(".combo-chip").forEach((b) =>
+            b.classList.toggle("active", b === chip)
+          );
+          renderComboList(side);
+          input.focus();
+        });
+      }
+
+      if (listEl) {
+        listEl.addEventListener("mousedown", (e) => {
+          const opt = e.target.closest(".combo-option");
+          if (!opt) return;
+          e.preventDefault();
+          selectComboFighter(side, opt.dataset.comboId);
+        });
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      ["left", "right"].forEach((side) => {
+        const wrap = document.getElementById(`combo-wrap-${side}`);
+        if (wrap && !wrap.contains(e.target) && comboState[side].open) {
+          closeCombo(side);
+        }
+      });
+    });
   }
 
   function syncArenaDropdowns() {
-    document.getElementById("compare-select-left").value = state.arenaLeftId;
-    document.getElementById("compare-select-right").value = state.arenaRightId;
+    ["left", "right"].forEach((side) => {
+      const char = getChar(side === "left" ? state.arenaLeftId : state.arenaRightId);
+      const input = document.getElementById(`combo-input-${side}`);
+      const thumb = document.getElementById(`combo-thumb-${side}`);
+      if (input && char) input.value = char.name;
+      if (thumb && char) {
+        thumb.src = char.imageUrl;
+        thumb.alt = char.name;
+        thumb.dataset.charId = char.id;
+        thumb.dataset.fallbackApplied = "false";
+        if (PORTRAITS) PORTRAITS.bindImageFallback(thumb, char);
+      }
+    });
   }
 
   function buildVerdict(left, right, sL, sR, scoreL, scoreR, mode) {
@@ -891,6 +1103,67 @@
     renderArena();
   }
 
+  /* -------------------- Shared Profile Enrichment Blocks -------------------- */
+  function renderKeyIssuesBlock(issues, label) {
+    if (!Array.isArray(issues) || !issues.length) return "";
+    return `
+      <div class="key-issues-wrap">
+        <span class="key-issues-label">${escapeHtml(label || "Source Material / Key Issues")}</span>
+        <div class="key-issues-list">
+          ${issues.map((item) => `<span class="key-issue-tag">${escapeHtml(item)}</span>`).join("")}
+        </div>
+      </div>`;
+  }
+
+  function renderBestAppearancesBlock(media) {
+    if (!media || typeof media !== "object") return "";
+    const categories = [
+      { key: "comics", label: "Comics" },
+      { key: "movies", label: "Movies" },
+      { key: "tvSeries", label: "TV Shows / Series" },
+      { key: "animated", label: "Animated Shows / Movies" },
+      { key: "games", label: "Video Games" }
+    ];
+    const groups = categories
+      .filter((cat) => Array.isArray(media[cat.key]) && media[cat.key].length > 0)
+      .map(
+        (cat) => `
+        <div class="media-group">
+          <h4 class="media-group-title">${escapeHtml(cat.label)}</h4>
+          <div class="media-pills">
+            ${media[cat.key].map((title) => `<span class="media-pill">${escapeHtml(title)}</span>`).join("")}
+          </div>
+        </div>`
+      );
+    if (!groups.length) return "";
+    return `
+      <section>
+        <h3 class="detail-section-title">Best Appearances &amp; Essential Media</h3>
+        <div class="best-media-grid">${groups.join("")}</div>
+      </section>`;
+  }
+
+  function renderVerifiedSourcesBlock(sources) {
+    if (!Array.isArray(sources) || !sources.length) return "";
+    return `
+      <section>
+        <h3 class="detail-section-title">Verified Sources &amp; References</h3>
+        <div class="sources-card">
+          <div class="sources-list">
+            ${sources
+              .map(
+                (s) => `
+              <a class="source-link" href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer">
+                <span>${escapeHtml(s.label)}</span>
+                <span class="source-site">${escapeHtml(s.site || "External")} ↗</span>
+              </a>`
+              )
+              .join("")}
+          </div>
+        </div>
+      </section>`;
+  }
+
   /* -------------------- Character Detail Modal -------------------- */
   function openDetailModal(charId) {
     const c = getChar(charId);
@@ -935,6 +1208,7 @@
               <span class="badge badge-source">Era: ${escapeHtml(c.origin.era)}</span>
             </div>
             <p>${escapeHtml(c.origin.summary)}</p>
+            ${renderKeyIssuesBlock(c.keyIssues, "Source Material / Key Issues")}
           </div>
         </section>
 
@@ -1001,7 +1275,7 @@
               <div>
                 <span class="badge badge-tier">Most Powerful Version</span>
                 <h4>${escapeHtml(c.strongestForm.name)}</h4>
-                <div class="strongest-source">First Highlight: ${escapeHtml(c.strongestForm.source)}</div>
+                <div class="strongest-source">Key Comic / Arc: ${escapeHtml(c.strongestForm.source)}</div>
               </div>
               <span class="badge badge-source" style="color:#fde68a; border-color:rgba(245,184,65,0.35);">
                 ${escapeHtml(c.strongestForm.powerScale)}
@@ -1024,6 +1298,12 @@
             ${c.feats.map((f) => `<li>${escapeHtml(f)}</li>`).join("")}
           </ul>
         </section>
+
+        <!-- Must-Watch & Must-Read (Titles Only) -->
+        ${renderBestAppearancesBlock(c.bestAppearances)}
+
+        <!-- Verified External Sources -->
+        ${renderVerifiedSourcesBlock(c.sources)}
 
         <div class="detail-footer-actions">
           <span style="font-size:12px; color:var(--text-muted);">
@@ -1103,15 +1383,78 @@
     }
   }
 
+  /* -------------------- Multi-View Hash Router -------------------- */
+  const VALID_ROUTES = ["home", "heroes", "villains", "roster", "weapons", "rankings", "polls", "compare", "comments"];
+
+  function applyRoute(rawRoute, updateHash) {
+    const clean = String(rawRoute || "home").replace(/^#/, "").toLowerCase();
+    const route = VALID_ROUTES.includes(clean) ? clean : "home";
+
+    // Map heroes/villains/roster all to the roster view with smart pre-filtering
+    const viewName = ["heroes", "villains", "roster"].includes(route) ? "roster" : route;
+
+    document.querySelectorAll(".app-view").forEach((el) => {
+      const match = el.dataset.view === viewName;
+      el.hidden = !match;
+      el.classList.toggle("is-active", match);
+    });
+
+    if (route === "heroes") {
+      state.filter = "Hero";
+      document.getElementById("roster-kicker").textContent = "Champions of Earth & Cosmos";
+      document.getElementById("roster-heading").textContent = "Heroes Roster";
+      document.getElementById("roster-subtitle").textContent = "Explore Marvel & DC heroes—switch filters anytime to browse All, Marvel, DC, Villains, or Antihero / Ally.";
+      syncFilterButtons();
+      renderRoster();
+    } else if (route === "villains") {
+      state.filter = "Villain";
+      document.getElementById("roster-kicker").textContent = "Tyrants, Masterminds & Threats";
+      document.getElementById("roster-heading").textContent = "Villains Roster";
+      document.getElementById("roster-subtitle").textContent = "Explore Marvel & DC villains—switch filters anytime to compare against Heroes or Antiheroes.";
+      syncFilterButtons();
+      renderRoster();
+    } else if (route === "roster") {
+      state.filter = "All";
+      document.getElementById("roster-kicker").textContent = "Multiverse Roster";
+      document.getElementById("roster-heading").textContent = "Heroes & Villains";
+      document.getElementById("roster-subtitle").textContent = "Click any fighter card to inspect origin lore, key comic issues, essential media appearances, verified sources, powers tables, and peak multiversal forms.";
+      syncFilterButtons();
+      renderRoster();
+    }
+
+    // Highlight active top nav link cleanly
+    document.querySelectorAll("#nav-links .nav-link").forEach((link) => {
+      const target = link.dataset.route;
+      const isActive = target === route || (route === "roster" && target === "home" && false);
+      link.classList.toggle("active", isActive);
+      if (isActive) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
+
+    // Update floating Compare FAB visibility subtly when already on compare view
+    const fab = document.getElementById("fab-compare");
+    if (fab) fab.style.opacity = viewName === "compare" ? "0.72" : "1";
+
+    if (updateHash) {
+      const targetHash = `#${route}`;
+      if (window.location.hash !== targetHash) {
+        history.pushState(null, "", targetHash);
+      }
+    }
+
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
+
   function jumpToCompare(pulse) {
-    const el = document.getElementById("compare");
-    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    applyRoute("compare", true);
     if (pulse) {
       const shell = document.getElementById("arena-shell");
-      shell.style.boxShadow = "0 0 0 2px rgba(245,184,65,0.7), 0 0 42px rgba(230,36,41,0.28), 0 0 42px rgba(4,118,242,0.28)";
-      setTimeout(() => {
-        shell.style.boxShadow = "";
-      }, 950);
+      if (shell) {
+        shell.style.boxShadow = "0 0 0 2px rgba(245,184,65,0.7), 0 0 42px rgba(230,36,41,0.28), 0 0 42px rgba(4,118,242,0.28)";
+        setTimeout(() => {
+          shell.style.boxShadow = "";
+        }, 900);
+      }
     }
   }
 
@@ -1130,20 +1473,20 @@
       navToggle.setAttribute("aria-expanded", String(open));
     });
 
-    // Nav links (Heroes/Villains set filter cleanly!)
-    navLinks.querySelectorAll(".nav-link").forEach((link) => {
-      link.addEventListener("click", () => {
-        navLinks.querySelectorAll(".nav-link").forEach((l) => l.classList.remove("active"));
-        link.classList.add("active");
-        const f = link.dataset.navFilter;
-        if (f) {
-          state.filter = f;
-          syncFilterButtons();
-          renderRoster();
-        }
-        navLinks.classList.remove("open");
-        navToggle.setAttribute("aria-expanded", "false");
-      });
+    // Intercept all [data-route] navigation links cleanly
+    document.addEventListener("click", (e) => {
+      const routeEl = e.target.closest("[data-route]");
+      if (!routeEl) return;
+      e.preventDefault();
+      const route = routeEl.dataset.route;
+      applyRoute(route, true);
+      navLinks.classList.remove("open");
+      navToggle.setAttribute("aria-expanded", "false");
+    });
+
+    // Browser Back/Forward hash navigation
+    window.addEventListener("hashchange", () => {
+      applyRoute(window.location.hash || "home", false);
     });
 
     // Search input
@@ -1198,20 +1541,7 @@
       });
     });
 
-    // Arena selectors & controls
-    document.getElementById("compare-select-left").addEventListener("change", (e) => {
-      state.arenaLeftId = e.target.value;
-      state.pinnedIds = [state.arenaLeftId, state.arenaRightId];
-      renderRoster();
-      renderArena();
-    });
-
-    document.getElementById("compare-select-right").addEventListener("change", (e) => {
-      state.arenaRightId = e.target.value;
-      state.pinnedIds = [state.arenaLeftId, state.arenaRightId];
-      renderRoster();
-      renderArena();
-    });
+    // Arena controls (combobox inputs are bound in populateArenaDropdowns)
 
     document.getElementById("arena-swap-btn").addEventListener("click", () => {
       const tmp = state.arenaLeftId;
@@ -1683,6 +2013,7 @@
               <span class="badge badge-source">Source Media: ${escapeHtml(w.origin.sourceMedia)}</span>
             </div>
             <p>${escapeHtml(w.origin.summary)}</p>
+            ${renderKeyIssuesBlock(w.keyIssues, "Source Material / Key Issues")}
           </div>
         </section>
 
@@ -1771,6 +2102,9 @@
             <p style="margin-bottom:0;">${escapeHtml(w.greatestFeat.description)}</p>
           </div>
         </section>
+
+        <!-- Verified External Sources -->
+        ${renderVerifiedSourcesBlock(w.sources)}
 
         <div class="detail-footer-actions">
           <span style="font-size:12px; color:var(--text-muted);">
@@ -1890,6 +2224,7 @@
     bindEvents();
     bindWeaponEvents();
     bindCommentEvents();
+    applyRoute(window.location.hash || "home", false);
   }
 
   if (document.readyState === "loading") {

@@ -32,7 +32,7 @@
         { name: "Thor", id: "thor" },
         { name: "Captain America", id: "captain-america" },
         { name: "Vision", id: "vision" },
-        { name: "Beta Ray Bill" },
+        { name: "Beta Ray Bill", id: "beta-ray-bill" },
         { name: "Jane Foster" },
         { name: "Odin" }
       ],
@@ -66,7 +66,7 @@
       },
       wielders: [
         { name: "Thor", id: "thor" },
-        { name: "Beta Ray Bill" },
+        { name: "Beta Ray Bill", id: "beta-ray-bill" },
         { name: "Groot", id: "groot" },
         { name: "Captain America", id: "captain-america" }
       ],
@@ -206,7 +206,7 @@
       wielders: [
         { name: "Surtur" },
         { name: "Loki", id: "loki" },
-        { name: "Beta Ray Bill" },
+        { name: "Beta Ray Bill", id: "beta-ray-bill" },
         { name: "Thor", id: "thor" }
       ],
       stats: { destructivePower: 97, versatility: 84, durability: 96, cosmicScale: 94 },
@@ -580,7 +580,7 @@
       wielders: [
         { name: "Superman", id: "superman" },
         { name: "Vandal Savage" },
-        { name: "The Spectre" },
+        { name: "The Spectre", id: "spectre" },
         { name: "John Constantine (allied)", id: "john-constantine" }
       ],
       stats: { destructivePower: 96, versatility: 89, durability: 97, cosmicScale: 94 },
@@ -710,7 +710,7 @@
         summary: "Invented by astronomer Ted Knight after studying gravity and starlight, the Cosmic Rod absorbs stray stellar radiation from outer space and transforms it into flight, glowing energy blasts, magnetic fields, and force barriers—later refined into the legendary sentient Cosmic Staff."
       },
       wielders: [
-        { name: "Stargirl (Courtney Whitmore)" },
+        { name: "Stargirl (Courtney Whitmore)", id: "stargirl" },
         { name: "Jack Knight (Starman)" },
         { name: "Ted Knight" },
         { name: "Shade (allied)" }
@@ -811,8 +811,8 @@
         summary: "Mined from the mysterious 'Ninth Metal' native to Thanagar and tied directly to the cosmic Forge of Worlds, Nth Metal grants flight, regeneration, extreme temperature shielding, and devastating anti-magic shockwaves—turning Hawkman and Hawkgirl's winged gear into god-slaying relics."
       },
       wielders: [
-        { name: "Hawkman (Carter Hall)" },
-        { name: "Hawkgirl (Shayera Hol)" },
+        { name: "Hawkman (Carter Hall)", id: "hawkman" },
+        { name: "Hawkgirl (Shayera Hol)", id: "hawkgirl" },
         { name: "Black Adam (allied)", id: "black-adam" },
         { name: "Deathstroke (armor)", id: "deathstroke" }
       ],
