@@ -16,6 +16,8 @@
   const LOCAL_WEAPON_IMAGES = window.BATTLE_HUB_WEAPON_IMAGES || {};
   const POLLS = DATA.featuredPolls;
   const STAT_META = DATA.statMeta;
+  const INSPIRED_PAIRS = DATA.inspiredPairs || [];
+  const INSPIRED_MENTIONS = DATA.inspiredHonorableMentions || [];
 
   const WEAPONS = (DATA.weapons || []).map((w) => {
     if (LOCAL_WEAPON_IMAGES[w.id]) w.imageUrl = LOCAL_WEAPON_IMAGES[w.id];
@@ -97,12 +99,19 @@
 
   const state = {
     filter: "All",
+    rosterFilters: { universe: [], alignment: [], tier: [] },
     search: "",
     sort: "overall-desc",
     weaponFilter: "All",
+    weaponFilters: { universe: [], type: [], powerTier: [] },
     weaponSearch: "",
+    inspiredFilter: "All",
     rankUniverse: "All",
+    rankFilters: { universe: [], alignment: [], tier: [] },
+    rankSearch: "",
     rankMode: "base",
+    rankTier: "All",
+    rankSort: "score-desc",
     arenaLeftId: "superman",
     arenaRightId: "doctor-doom",
     arenaMode: "base",
@@ -175,6 +184,7 @@
   function alignmentBadgeClass(a) {
     if (a === "Hero") return "badge-hero";
     if (a === "Villain") return "badge-villain";
+    if (a === "Cosmic / Entity") return "badge-cosmic";
     return "badge-antihero";
   }
 
@@ -283,18 +293,168 @@
     setTxt("hub-villains-count", `${villainCount} fighters →`);
     setTxt("hub-weapons-count", `${WEAPONS.length} relics →`);
     setTxt("hub-polls-count", `${POLLS.length} active polls →`);
-    setTxt("hub-comments-count", `${state.comments.length} ${state.comments.length === 1 ? "comment" : "comments"} →`);
+    const debateTotals = window.DebateHub && typeof window.DebateHub.getTotals === "function"
+      ? window.DebateHub.getTotals()
+      : { total: 0 };
+    setTxt("hub-comments-count", `${debateTotals.total} ${debateTotals.total === 1 ? "take" : "takes"} →`);
+  }
+
+  /* -------------------- Multi-Filter Engine (OR in group / AND across) -------------------- */
+  function getScopeFilters(scope) {
+    if (scope === "roster") return state.rosterFilters;
+    if (scope === "rankings") return state.rankFilters;
+    return state.weaponFilters;
+  }
+
+  function getScopeSearch(scope) {
+    if (scope === "roster") return state.search;
+    if (scope === "rankings") return state.rankSearch;
+    return state.weaponSearch;
+  }
+
+  function countActiveFilters(scope) {
+    const f = getScopeFilters(scope);
+    let n = Object.values(f).reduce((acc, arr) => acc + (Array.isArray(arr) ? arr.length : 0), 0);
+    if (String(getScopeSearch(scope) || "").trim()) n += 1;
+    return n;
+  }
+
+  function toggleMultiFilter(scope, group, val) {
+    const f = getScopeFilters(scope);
+    if (!f || !Array.isArray(f[group])) return;
+    if (val === "All") {
+      f[group] = [];
+      return;
+    }
+    const idx = f[group].indexOf(val);
+    if (idx >= 0) f[group].splice(idx, 1);
+    else f[group].push(val);
+  }
+
+  function clearAllScopeFilters(scope) {
+    if (scope === "roster") {
+      state.rosterFilters = { universe: [], alignment: [], tier: [] };
+      state.search = "";
+      const inp = document.getElementById("search-input");
+      const clr = document.getElementById("search-clear");
+      if (inp) inp.value = "";
+      if (clr) clr.classList.remove("visible");
+      syncMultiFilterUI("roster");
+      renderRoster();
+    } else if (scope === "rankings") {
+      state.rankFilters = { universe: [], alignment: [], tier: [] };
+      state.rankSearch = "";
+      const inp = document.getElementById("rank-search-input");
+      const clr = document.getElementById("rank-search-clear");
+      if (inp) inp.value = "";
+      if (clr) clr.classList.remove("visible");
+      syncMultiFilterUI("rankings");
+      renderRankings();
+    } else if (scope === "weapons") {
+      state.weaponFilters = { universe: [], type: [], powerTier: [] };
+      state.weaponSearch = "";
+      const inp = document.getElementById("weapon-search-input");
+      const clr = document.getElementById("weapon-search-clear");
+      if (inp) inp.value = "";
+      if (clr) clr.classList.remove("visible");
+      syncMultiFilterUI("weapons");
+      renderWeapons();
+    }
+  }
+
+  function charMatchesTierPick(c, pick, mode) {
+    const t = mode === "peak" ? (c.peakTier || c.tier) : c.tier;
+    if (pick === "Cosmic / Outerversal") {
+      return mode === "peak"
+        ? Boolean(c.isPeakCosmicOuterversal || c.isCosmicOuterversal)
+        : Boolean(c.isCosmicOuterversal);
+    }
+    return t === pick;
+  }
+
+  function matchesCharMultiFilters(c, filters, mode) {
+    if (filters.universe.length && !filters.universe.includes(c.universe)) return false;
+    if (filters.alignment.length && !filters.alignment.includes(c.alignment)) return false;
+    if (filters.tier.length && !filters.tier.some((pick) => charMatchesTierPick(c, pick, mode))) return false;
+    return true;
+  }
+
+  function matchesWeaponMultiFilters(w, filters) {
+    if (filters.universe.length && !filters.universe.includes(w.universe)) return false;
+    if (filters.type.length) {
+      const ok = filters.type.some((t) => w.type === t || (w.tags || []).includes(t));
+      if (!ok) return false;
+    }
+    if (filters.powerTier.length && !filters.powerTier.includes(w.powerTier)) return false;
+    return true;
+  }
+
+  function syncMultiFilterUI(scope) {
+    const f = getScopeFilters(scope);
+    document.querySelectorAll(`.mf-chip[data-mf-scope="${scope}"]`).forEach((btn) => {
+      const grp = btn.dataset.mfGroup;
+      const val = btn.dataset.val;
+      const arr = f[grp] || [];
+      const active = val === "All" ? arr.length === 0 : arr.includes(val);
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+
+    const badgeId =
+      scope === "roster"
+        ? "roster-mf-count"
+        : scope === "rankings"
+        ? "rank-mf-count"
+        : "weapon-mf-count";
+    const badge = document.getElementById(badgeId);
+    if (badge) {
+      const cnt = countActiveFilters(scope);
+      badge.textContent = String(cnt);
+      badge.hidden = cnt === 0;
+    }
+
+    const pillsId =
+      scope === "roster"
+        ? "roster-active-pills"
+        : scope === "rankings"
+        ? "rank-active-pills"
+        : "weapon-active-pills";
+    const pillsWrap = document.getElementById(pillsId);
+    if (!pillsWrap) return;
+
+    const pills = [];
+    Object.keys(f).forEach((grp) => {
+      (f[grp] || []).forEach((val) => {
+        pills.push(`
+          <button type="button" class="mf-pill" data-mf-remove="${escapeHtml(scope)}" data-mf-group="${escapeHtml(grp)}" data-val="${escapeHtml(val)}" title="Remove ${escapeHtml(val)} filter">
+            <span>${escapeHtml(val)}</span>
+            <span class="mf-x" aria-hidden="true">×</span>
+          </button>`);
+      });
+    });
+
+    const searchQ = String(getScopeSearch(scope) || "").trim();
+    if (searchQ) {
+      pills.push(`
+        <button type="button" class="mf-pill" data-mf-remove="${escapeHtml(scope)}" data-mf-group="__search__" data-val="" title="Clear search filter">
+          <span>Search: "${escapeHtml(searchQ)}"</span>
+          <span class="mf-x" aria-hidden="true">×</span>
+        </button>`);
+    }
+
+    if (pills.length) {
+      pills.push(`
+        <button type="button" class="mf-clear-btn" data-mf-clear="${escapeHtml(scope)}">Clear All Filters</button>`);
+    }
+
+    pillsWrap.innerHTML = pills.join("");
   }
 
   /* -------------------- Render Character Roster -------------------- */
   function getFilteredCharacters() {
     const q = state.search.trim().toLowerCase();
     let list = CHARACTERS.filter((c) => {
-      if (state.filter === "Marvel" && c.universe !== "Marvel") return false;
-      if (state.filter === "DC" && c.universe !== "DC") return false;
-      if (state.filter === "Hero" && c.alignment !== "Hero") return false;
-      if (state.filter === "Villain" && c.alignment !== "Villain") return false;
-      if (state.filter === "Antihero / Ally" && c.alignment !== "Antihero / Ally") return false;
+      if (!matchesCharMultiFilters(c, state.rosterFilters, "base")) return false;
 
       if (!q) return true;
       const hay = [
@@ -338,29 +498,20 @@
   function renderRoster() {
     const grid = document.getElementById("character-grid");
     const list = getFilteredCharacters();
+    syncMultiFilterUI("roster");
 
-    document.getElementById("roster-count").innerHTML =
-      `Showing <strong>${list.length}</strong> of <strong>${CHARACTERS.length}</strong> characters` +
-      (state.filter !== "All" ? ` · Filter: <strong>${escapeHtml(state.filter)}</strong>` : "");
+    const countEl = document.getElementById("roster-count");
+    if (countEl) {
+      countEl.innerHTML = `Showing <strong>${list.length}</strong> ${list.length === 1 ? "result" : "results"} <span style="color:var(--text-muted);">(of ${CHARACTERS.length})</span>`;
+    }
 
     if (!list.length) {
       grid.innerHTML = `
         <div class="empty-state">
-          <h3>No Fighters Matched</h3>
-          <p>Try clearing your search term or switching universe/alignment filters.</p>
-          <button type="button" class="btn btn-secondary btn-sm" id="reset-filters-btn">Reset Filters</button>
+          <h3>No characters match these filters</h3>
+          <p>No characters match these filters — try removing a filter or clearing your search.</p>
+          <button type="button" class="btn btn-secondary btn-sm" data-mf-clear="roster">Reset All Filters</button>
         </div>`;
-      const resetBtn = document.getElementById("reset-filters-btn");
-      if (resetBtn) {
-        resetBtn.addEventListener("click", () => {
-          state.filter = "All";
-          state.search = "";
-          document.getElementById("search-input").value = "";
-          document.getElementById("search-clear").classList.remove("visible");
-          syncFilterButtons();
-          renderRoster();
-        });
-      }
       return;
     }
 
@@ -467,19 +618,99 @@
   }
 
   /* -------------------- Power Rankings Table -------------------- */
+  function getEffectiveTier(c, mode) {
+    return mode === "peak" ? (c.peakTier || c.tier) : c.tier;
+  }
+
+  function getEffectiveTierRank(c, mode) {
+    return mode === "peak" ? (c.peakTierRank || c.tierRank || 6) : (c.tierRank || 6);
+  }
+
+  function isCosmicOuterversal(c, mode) {
+    return mode === "peak"
+      ? Boolean(c.isPeakCosmicOuterversal || c.isCosmicOuterversal)
+      : Boolean(c.isCosmicOuterversal);
+  }
+
+  function tierPillClass(tier) {
+    if (tier === "Boundless / Omniversal") return "badge-tier-boundless";
+    if (tier === "Outerversal") return "badge-tier-outerversal";
+    if (tier === "Multiversal") return "badge-tier-multiversal";
+    if (tier === "Universal") return "badge-tier-universal";
+    if (tier === "Planetary") return "badge-tier-planetary";
+    return "badge-tier-street";
+  }
+
+  function matchesRankTierFilter(c, mode, filterVal) {
+    if (!filterVal || filterVal === "All") return true;
+    const t = getEffectiveTier(c, mode);
+    if (filterVal === "Cosmic / Outerversal") {
+      return isCosmicOuterversal(c, mode);
+    }
+    if (filterVal === "Multiversal") return t === "Multiversal";
+    if (filterVal === "Universal") return t === "Universal";
+    if (filterVal === "Planetary / Street") {
+      return t === "Planetary" || t === "Street Level";
+    }
+    return true;
+  }
+
   function renderRankings() {
     const tbody = document.getElementById("rankings-tbody");
+    const countEl = document.getElementById("rankings-count");
     const mode = state.rankMode;
+    const q = (state.rankSearch || "").trim().toLowerCase();
 
-    const rows = CHARACTERS.filter(
-      (c) => state.rankUniverse === "All" || c.universe === state.rankUniverse
-    )
+    syncMultiFilterUI("rankings");
+
+    const rows = CHARACTERS.filter((c) => {
+      if (!matchesCharMultiFilters(c, state.rankFilters, mode)) return false;
+      if (!q) return true;
+      const hay = `${c.name} ${c.alias} ${c.universe} ${c.alignment} ${getEffectiveTier(c, mode)} ${c.strongestForm.name}`.toLowerCase();
+      return hay.includes(q);
+    })
       .map((c) => ({
         char: c,
         stats: getStats(c, mode),
-        score: getOverallScore(c, mode)
+        score: getOverallScore(c, mode),
+        tier: getEffectiveTier(c, mode),
+        tierRank: getEffectiveTierRank(c, mode),
+        cosmicBadge: isCosmicOuterversal(c, mode)
       }))
-      .sort((a, b) => b.score - a.score);
+      .sort((a, b) => {
+        const sortBy = state.rankSort || "score-desc";
+        if (sortBy === "score-asc") {
+          return a.score - b.score || a.char.name.localeCompare(b.char.name);
+        }
+        if (sortBy === "tier-desc") {
+          return a.tierRank - b.tierRank || b.score - a.score || a.char.name.localeCompare(b.char.name);
+        }
+        if (sortBy === "universe") {
+          if (a.char.universe !== b.char.universe) {
+            return a.char.universe.localeCompare(b.char.universe);
+          }
+          return b.score - a.score;
+        }
+        if (sortBy === "alpha") {
+          return a.char.name.localeCompare(b.char.name);
+        }
+        return b.score - a.score || a.tierRank - b.tierRank;
+      });
+
+    if (countEl) {
+      countEl.innerHTML = `Showing <strong>${rows.length}</strong> ${rows.length === 1 ? "result" : "results"} <span style="color:var(--text-muted);">(of ${CHARACTERS.length})</span>`;
+    }
+
+    if (!rows.length) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="12" style="text-align:center; padding:38px 20px;">
+            <p style="color:var(--text-secondary); margin:0 0 12px;">No characters match these filters — try removing a filter or clearing your search.</p>
+            <button type="button" class="btn btn-secondary btn-sm" data-mf-clear="rankings">Reset All Filters</button>
+          </td>
+        </tr>`;
+      return;
+    }
 
     tbody.innerHTML = rows
       .map((r, i) => {
@@ -491,6 +722,9 @@
             : "linear-gradient(90deg, #0353b8, #3b9bff)";
         const subText =
           mode === "peak" ? r.char.strongestForm.name : r.char.alias;
+        const cosmicTag = r.cosmicBadge
+          ? `<span class="badge-cosmic-outerversal is-compact" title="Cosmic / Outerversal Tier">✦ Cosmic / Outerversal Tier</span>`
+          : "";
 
         return `
         <tr data-action="open-detail" data-id="${escapeHtml(r.char.id)}" title="Click to view ${escapeHtml(r.char.name)}'s full profile">
@@ -499,11 +733,15 @@
             <div class="rank-char">
               <img class="rank-avatar" src="${escapeHtml(r.char.imageUrl)}" alt="${escapeHtml(r.char.name)}" loading="lazy" data-char-id="${escapeHtml(r.char.id)}">
               <div class="rank-char-info">
-                <strong>${escapeHtml(r.char.name)}</strong>
+                <div class="rank-name-row">
+                  <strong>${escapeHtml(r.char.name)}</strong>
+                  ${cosmicTag}
+                </div>
                 <span>${escapeHtml(subText)}</span>
               </div>
             </div>
           </td>
+          <td><span class="badge-tier-pill ${tierPillClass(r.tier)}">${escapeHtml(r.tier)}</span></td>
           <td><span class="badge ${universeBadgeClass(r.char.universe)}">${escapeHtml(r.char.universe)}</span></td>
           <td><span class="badge ${alignmentBadgeClass(r.char.alignment)}">${escapeHtml(r.char.alignment)}</span></td>
           ${STAT_META.map(
@@ -591,9 +829,15 @@
                   }</button>`
                 : ""
             }
+            <button type="button" class="poll-debate-btn" data-action="poll-debate-toggle" data-poll-id="${escapeHtml(poll.id)}" aria-expanded="false">
+              <span data-poll-debate-count="poll:${escapeHtml(poll.id)}">💬 ${
+                window.DebateHub ? window.DebateHub.getThreadStats(`poll:${poll.id}`).total : 0
+              } takes</span>
+            </button>
             <button type="button" class="poll-arena-btn" data-action="poll-to-arena" data-left="${escapeHtml(left.id)}" data-right="${escapeHtml(right.id)}" data-mode="${poll.usePeakForm ? "peak" : "base"}">Compare Stats</button>
           </div>
         </div>
+        <div class="poll-debate-drawer" id="poll-debate-${escapeHtml(poll.id)}" hidden></div>
       </article>`;
     }).join("");
 
@@ -615,6 +859,7 @@
       if (st.filter === "Hero" && c.alignment !== "Hero") return false;
       if (st.filter === "Villain" && c.alignment !== "Villain") return false;
       if (st.filter === "Antihero / Ally" && c.alignment !== "Antihero / Ally") return false;
+      if (st.filter === "Cosmic / Entity" && c.alignment !== "Cosmic / Entity") return false;
       if (!q) return true;
       const hay = `${c.name} ${c.alias} ${c.universe} ${c.alignment} ${c.tier}`.toLowerCase();
       return hay.includes(q);
@@ -1074,9 +1319,25 @@
           </div>
         </div>
       </div>
+      <div id="arena-debate-mount" class="arena-debate-wrap"></div>
     `;
 
     bindAllFallbackImages(stage);
+
+    if (window.DebateHub) {
+      const pairKey = [left.id, right.id].sort().join("__");
+      const slug = window.DebateHub.makeSideSlug;
+      window.DebateHub.mountThread(document.getElementById("arena-debate-mount"), {
+        mountId: "arena-matchup",
+        topicKey: `compare:${pairKey}`,
+        topicType: "compare",
+        topicTitle: `${left.name} vs ${right.name}${state.arenaMode === "peak" ? " (Peak Forms)" : ""}`,
+        topicMeta: { leftId: left.id, rightId: right.id, mode: state.arenaMode },
+        heading: `Debate: ${left.name} vs ${right.name}`,
+        sideOptions: [slug(left.name), slug(right.name), "#Draw"],
+        placeholder: `Who wins between ${left.name} and ${right.name} — and why?`
+      });
+    }
   }
 
   function handleArenaVote(side) {
@@ -1186,7 +1447,12 @@
             <div class="detail-badges">
               <span class="badge ${universeBadgeClass(c.universe)}">${escapeHtml(c.universe)}</span>
               <span class="badge ${alignmentBadgeClass(c.alignment)}">${escapeHtml(c.alignment)}</span>
-              <span class="badge badge-tier">${escapeHtml(c.tier)} Tier</span>
+              <span class="badge badge-tier-pill ${tierPillClass(c.tier)}">${escapeHtml(c.tier)}</span>
+              ${
+                c.isCosmicOuterversal || c.isPeakCosmicOuterversal
+                  ? `<span class="badge-cosmic-outerversal">✦ Cosmic / Outerversal Tier</span>`
+                  : ""
+              }
             </div>
             <h2 class="detail-title" id="detail-modal-title">${escapeHtml(c.name)}</h2>
             <p class="detail-alias">${escapeHtml(c.alias)} — ${escapeHtml(c.tagline)}</p>
@@ -1305,6 +1571,9 @@
         <!-- Verified External Sources -->
         ${renderVerifiedSourcesBlock(c.sources)}
 
+        <!-- Live Character Debate Thread -->
+        <div id="detail-debate-mount" class="modal-debate-wrap"></div>
+
         <div class="detail-footer-actions">
           <span style="font-size:12px; color:var(--text-muted);">
             Custom art path: <code style="color:var(--gold);">${escapeHtml(c.imageUrl)}</code>
@@ -1322,6 +1591,20 @@
     `;
 
     bindAllFallbackImages(content);
+    if (window.DebateHub) {
+      const slug = window.DebateHub.makeSideSlug;
+      window.DebateHub.mountThread(document.getElementById("detail-debate-mount"), {
+        mountId: "char-modal",
+        topicKey: `char:${c.id}`,
+        topicType: "character",
+        topicTitle: c.name,
+        topicMeta: { charId: c.id },
+        heading: `Debate ${c.name}: Feats, Origin & Peak Form`,
+        sideOptions: [slug(c.name), `#Team${c.universe}`, "#PeakForm", "#Neutral"],
+        placeholder: `Share your take on ${c.name}'s feats, scaling, or strongest form...`,
+        compact: true
+      });
+    }
     openModal("detail-modal");
     document.getElementById("detail-modal-dialog").scrollTop = 0;
   }
@@ -1384,10 +1667,11 @@
   }
 
   /* -------------------- Multi-View Hash Router -------------------- */
-  const VALID_ROUTES = ["home", "heroes", "villains", "roster", "weapons", "rankings", "polls", "compare", "comments"];
+  const VALID_ROUTES = ["home", "heroes", "villains", "roster", "weapons", "rankings", "polls", "inspired", "debates", "compare", "comments"];
 
   function applyRoute(rawRoute, updateHash) {
-    const clean = String(rawRoute || "home").replace(/^#/, "").toLowerCase();
+    let clean = String(rawRoute || "home").replace(/^#/, "").toLowerCase();
+    if (clean === "comments") clean = "debates";
     const route = VALID_ROUTES.includes(clean) ? clean : "home";
 
     // Map heroes/villains/roster all to the roster view with smart pre-filtering
@@ -1400,27 +1684,31 @@
     });
 
     if (route === "heroes") {
-      state.filter = "Hero";
+      if (!state._skipRoutePreset) {
+        state.rosterFilters = { universe: [], alignment: ["Hero"], tier: [] };
+      }
       document.getElementById("roster-kicker").textContent = "Champions of Earth & Cosmos";
       document.getElementById("roster-heading").textContent = "Heroes Roster";
-      document.getElementById("roster-subtitle").textContent = "Explore Marvel & DC heroes—switch filters anytime to browse All, Marvel, DC, Villains, or Antihero / Ally.";
-      syncFilterButtons();
+      document.getElementById("roster-subtitle").textContent = "Combine Universe, Alignment, and Power Tier filters below to explore Marvel & DC champions.";
       renderRoster();
     } else if (route === "villains") {
-      state.filter = "Villain";
+      if (!state._skipRoutePreset) {
+        state.rosterFilters = { universe: [], alignment: ["Villain"], tier: [] };
+      }
       document.getElementById("roster-kicker").textContent = "Tyrants, Masterminds & Threats";
       document.getElementById("roster-heading").textContent = "Villains Roster";
-      document.getElementById("roster-subtitle").textContent = "Explore Marvel & DC villains—switch filters anytime to compare against Heroes or Antiheroes.";
-      syncFilterButtons();
+      document.getElementById("roster-subtitle").textContent = "Combine Universe, Alignment, and Power Tier filters below to inspect tyrants and cosmic threats.";
       renderRoster();
     } else if (route === "roster") {
-      state.filter = "All";
+      if (!state._skipRoutePreset) {
+        state.rosterFilters = { universe: [], alignment: [], tier: [] };
+      }
       document.getElementById("roster-kicker").textContent = "Multiverse Roster";
       document.getElementById("roster-heading").textContent = "Heroes & Villains";
       document.getElementById("roster-subtitle").textContent = "Click any fighter card to inspect origin lore, key comic issues, essential media appearances, verified sources, powers tables, and peak multiversal forms.";
-      syncFilterButtons();
       renderRoster();
     }
+    state._skipRoutePreset = false;
 
     // Highlight active top nav link cleanly
     document.querySelectorAll("#nav-links .nav-link").forEach((link) => {
@@ -1505,13 +1793,97 @@
       renderRoster();
     });
 
-    // Filter buttons
-    document.getElementById("filter-group").addEventListener("click", (e) => {
-      const btn = e.target.closest(".filter-btn");
-      if (!btn) return;
-      state.filter = btn.dataset.filter;
-      syncFilterButtons();
-      renderRoster();
+    // Unified Multi-Filter panel chip toggles (Roster, Rankings, Weapons)
+    document.addEventListener("click", (e) => {
+      const chip = e.target.closest(".mf-chip[data-mf-scope]");
+      if (chip) {
+        const scope = chip.dataset.mfScope;
+        toggleMultiFilter(scope, chip.dataset.mfGroup, chip.dataset.val);
+        if (scope === "roster") renderRoster();
+        else if (scope === "rankings") renderRankings();
+        else if (scope === "weapons") renderWeapons();
+        return;
+      }
+
+      const toggleBtn = e.target.closest("[data-mf-toggle]");
+      if (toggleBtn) {
+        const panel = document.getElementById(toggleBtn.dataset.mfToggle);
+        if (panel) {
+          const collapsed = panel.classList.toggle("is-collapsed");
+          toggleBtn.setAttribute("aria-expanded", String(!collapsed));
+        }
+        return;
+      }
+
+      const removePill = e.target.closest("[data-mf-remove]");
+      if (removePill) {
+        const scope = removePill.dataset.mfRemove;
+        const grp = removePill.dataset.mfGroup;
+        const val = removePill.dataset.val;
+        if (grp === "__search__") {
+          if (scope === "roster") {
+            state.search = "";
+            const i = document.getElementById("search-input");
+            const c = document.getElementById("search-clear");
+            if (i) i.value = "";
+            if (c) c.classList.remove("visible");
+          } else if (scope === "rankings") {
+            state.rankSearch = "";
+            const i = document.getElementById("rank-search-input");
+            const c = document.getElementById("rank-search-clear");
+            if (i) i.value = "";
+            if (c) c.classList.remove("visible");
+          } else if (scope === "weapons") {
+            state.weaponSearch = "";
+            const i = document.getElementById("weapon-search-input");
+            const c = document.getElementById("weapon-search-clear");
+            if (i) i.value = "";
+            if (c) c.classList.remove("visible");
+          }
+        } else {
+          const f = getScopeFilters(scope);
+          if (f && Array.isArray(f[grp])) {
+            f[grp] = f[grp].filter((v) => v !== val);
+          }
+        }
+        if (scope === "roster") renderRoster();
+        else if (scope === "rankings") renderRankings();
+        else if (scope === "weapons") renderWeapons();
+        return;
+      }
+
+      const clearBtn = e.target.closest("[data-mf-clear]");
+      if (clearBtn) {
+        clearAllScopeFilters(clearBtn.dataset.mfClear);
+        return;
+      }
+
+      const quickBtn = e.target.closest("[data-quick-mf]");
+      if (quickBtn) {
+        const preset = quickBtn.dataset.quickMf;
+        if (preset === "dc-villain-cosmic") {
+          state.rosterFilters = { universe: ["DC"], alignment: ["Villain"], tier: ["Cosmic / Outerversal"] };
+          state._skipRoutePreset = true;
+          applyRoute("roster", true);
+        } else if (preset === "dc-villain-multi") {
+          state.rosterFilters = { universe: ["DC"], alignment: ["Villain"], tier: ["Multiversal"] };
+          state._skipRoutePreset = true;
+          applyRoute("roster", true);
+        } else if (preset === "marvel-hero-anti") {
+          state.rosterFilters = { universe: ["Marvel"], alignment: ["Hero", "Antihero / Ally"], tier: [] };
+          state._skipRoutePreset = true;
+          applyRoute("roster", true);
+        } else if (preset === "all-boundless") {
+          state.rankFilters = { universe: [], alignment: [], tier: ["Boundless / Omniversal"] };
+          renderRankings();
+          applyRoute("rankings", true);
+        } else if (preset === "marvel-cosmic-weapons") {
+          state.weaponFilters = { universe: ["Marvel"], type: ["Cosmic"], powerTier: [] };
+          renderWeapons();
+          applyRoute("weapons", true);
+        }
+        return;
+      }
     });
 
     // Sort dropdown
@@ -1520,17 +1892,25 @@
       renderRoster();
     });
 
-    // Ranking universe & mode controls
-    document.querySelectorAll("[data-rank-universe]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.rankUniverse = btn.dataset.rankUniverse;
-        document.querySelectorAll("[data-rank-universe]").forEach((b) =>
-          b.classList.toggle("active", b === btn)
-        );
+    // Rankings search input
+    const rankSearchInput = document.getElementById("rank-search-input");
+    const rankSearchClear = document.getElementById("rank-search-clear");
+    if (rankSearchInput && rankSearchClear) {
+      rankSearchInput.addEventListener("input", () => {
+        state.rankSearch = rankSearchInput.value;
+        rankSearchClear.classList.toggle("visible", state.rankSearch.length > 0);
         renderRankings();
       });
-    });
+      rankSearchClear.addEventListener("click", () => {
+        state.rankSearch = "";
+        rankSearchInput.value = "";
+        rankSearchClear.classList.remove("visible");
+        rankSearchInput.focus();
+        renderRankings();
+      });
+    }
 
+    // Ranking form toggle & sort controls
     document.querySelectorAll("[data-rank-mode]").forEach((btn) => {
       btn.addEventListener("click", () => {
         state.rankMode = btn.dataset.rankMode;
@@ -1540,6 +1920,24 @@
         renderRankings();
       });
     });
+
+    const rankSortSel = document.getElementById("rank-sort-select");
+    if (rankSortSel) {
+      rankSortSel.addEventListener("change", () => {
+        state.rankSort = rankSortSel.value;
+        renderRankings();
+      });
+    }
+
+    // Collapse multi-filter panels cleanly by default on mobile screens
+    if (window.innerWidth <= 820) {
+      ["roster-mf-panel", "weapon-mf-panel", "rank-mf-panel"].forEach((id) => {
+        const panel = document.getElementById(id);
+        const btn = document.querySelector(`[data-mf-toggle="${id}"]`);
+        if (panel) panel.classList.add("is-collapsed");
+        if (btn) btn.setAttribute("aria-expanded", "false");
+      });
+    }
 
     // Arena controls (combobox inputs are bound in populateArenaDropdowns)
 
@@ -1858,21 +2256,23 @@
     });
   }
 
+  function weaponTierPillClass(tier) {
+    if (tier === "Omniversal / Cosmic") return "badge-tier-boundless";
+    if (tier === "Universal") return "badge-tier-multiversal";
+    return "badge-tier-planetary";
+  }
+
   function getFilteredWeapons() {
     const q = state.weaponSearch.trim().toLowerCase();
     return WEAPONS.filter((w) => {
-      if (state.weaponFilter === "Marvel" && w.universe !== "Marvel") return false;
-      if (state.weaponFilter === "DC" && w.universe !== "DC") return false;
-      if (["Cosmic", "Divine", "Tech"].includes(state.weaponFilter)) {
-        const matchesType = w.type === state.weaponFilter || (w.tags || []).includes(state.weaponFilter);
-        if (!matchesType) return false;
-      }
+      if (!matchesWeaponMultiFilters(w, state.weaponFilters)) return false;
 
       if (!q) return true;
       const hay = [
         w.name,
         w.universe,
         w.type,
+        w.powerTier || "",
         ...(w.tags || []),
         w.tagline,
         w.origin.creator,
@@ -1895,33 +2295,19 @@
 
     if (pillEl) pillEl.textContent = `${WEAPONS.length} artifacts`;
     const list = getFilteredWeapons();
+    syncMultiFilterUI("weapons");
 
     if (countEl) {
-      countEl.innerHTML =
-        `Showing <strong>${list.length}</strong> of <strong>${WEAPONS.length}</strong> legendary weapons` +
-        (state.weaponFilter !== "All" ? ` · Filter: <strong>${escapeHtml(state.weaponFilter)}</strong>` : "");
+      countEl.innerHTML = `Showing <strong>${list.length}</strong> ${list.length === 1 ? "result" : "results"} <span style="color:var(--text-muted);">(of ${WEAPONS.length})</span>`;
     }
 
     if (!list.length) {
       grid.innerHTML = `
         <div class="empty-state">
-          <h3>No Weapons Matched</h3>
-          <p>Try clearing your weapon search or switching Universe / Type filters.</p>
-          <button type="button" class="btn btn-secondary btn-sm" id="reset-weapon-filters-btn">Reset Weapon Filters</button>
+          <h3>No weapons match these filters</h3>
+          <p>No weapons match these filters — try removing a filter or clearing your search.</p>
+          <button type="button" class="btn btn-secondary btn-sm" data-mf-clear="weapons">Reset All Filters</button>
         </div>`;
-      const btn = document.getElementById("reset-weapon-filters-btn");
-      if (btn) {
-        btn.addEventListener("click", () => {
-          state.weaponFilter = "All";
-          state.weaponSearch = "";
-          document.getElementById("weapon-search-input").value = "";
-          document.getElementById("weapon-search-clear").classList.remove("visible");
-          document.querySelectorAll("#weapon-filter-group .filter-btn").forEach((b) =>
-            b.classList.toggle("active", b.dataset.weaponFilter === "All")
-          );
-          renderWeapons();
-        });
-      }
       return;
     }
 
@@ -1945,6 +2331,7 @@
             </div>
           </div>
           <div class="card-body">
+            <span class="weapon-tier-pill ${weaponTierPillClass(w.powerTier)}">${escapeHtml(w.powerTier || "Universal")}</span>
             <h3 class="card-name" data-action="open-weapon" data-weapon-id="${escapeHtml(w.id)}">${escapeHtml(w.name)}</h3>
             <p class="weapon-creator">Forged by: ${escapeHtml(w.origin.creator)}</p>
             <p class="card-tagline">${escapeHtml(w.tagline)}</p>
@@ -2106,6 +2493,9 @@
         <!-- Verified External Sources -->
         ${renderVerifiedSourcesBlock(w.sources)}
 
+        <!-- Live Weapon Debate Thread -->
+        <div id="weapon-debate-mount" class="modal-debate-wrap"></div>
+
         <div class="detail-footer-actions">
           <span style="font-size:12px; color:var(--text-muted);">
             Custom art path: <code style="color:var(--gold);">${escapeHtml(w.imageUrl)}</code>
@@ -2118,6 +2508,20 @@
     const doneBtn = document.getElementById("weapon-modal-done");
     if (doneBtn) doneBtn.addEventListener("click", () => closeModal("weapon-modal"));
     bindAllWeaponFallbackImages(content);
+    if (window.DebateHub) {
+      const slug = window.DebateHub.makeSideSlug;
+      window.DebateHub.mountThread(document.getElementById("weapon-debate-mount"), {
+        mountId: "weapon-modal",
+        topicKey: `weapon:${w.id}`,
+        topicType: "weapon",
+        topicTitle: w.name,
+        topicMeta: { weaponId: w.id },
+        heading: `Debate ${w.name}: Power, Origin & Wielders`,
+        sideOptions: [slug(w.name), "#MostOP", `#Team${w.universe}`, "#Neutral"],
+        placeholder: `Share your take on ${w.name}'s greatest feats or who wields it best...`,
+        compact: true
+      });
+    }
     openModal("weapon-modal");
     document.getElementById("weapon-modal-dialog").scrollTop = 0;
   }
@@ -2183,47 +2587,223 @@
   }
 
   /* -------------------- Init -------------------- */
-  function bindCommentEvents() {
-    const form = document.getElementById("comment-form");
-    const textInput = document.getElementById("comment-text");
-    const counter = document.getElementById("comment-char-counter");
-    if (form) form.addEventListener("submit", handleCommentSubmit);
-    if (textInput && counter) {
-      textInput.addEventListener("input", () => {
-        counter.textContent = `${textInput.value.length} / 600`;
-      });
+  function bindPollDebateEvents() {
+    document.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-action='poll-debate-toggle']");
+      if (!btn) return;
+      const pollId = btn.dataset.pollId;
+      const poll = POLLS.find((p) => p.id === pollId);
+      const drawer = document.getElementById(`poll-debate-${pollId}`);
+      if (!poll || !drawer) return;
+
+      const isOpen = !drawer.hidden;
+      if (isOpen) {
+        drawer.hidden = true;
+        btn.setAttribute("aria-expanded", "false");
+        btn.classList.remove("is-open");
+      } else {
+        drawer.hidden = false;
+        btn.setAttribute("aria-expanded", "true");
+        btn.classList.add("is-open");
+        if (window.DebateHub) {
+          const left = getChar(poll.leftId);
+          const right = getChar(poll.rightId);
+          const slug = window.DebateHub.makeSideSlug;
+          window.DebateHub.mountThread(drawer, {
+            mountId: `poll-${poll.id}`,
+            topicKey: `poll:${poll.id}`,
+            topicType: "poll",
+            topicTitle: poll.title,
+            topicMeta: { pollId: poll.id, leftId: poll.leftId, rightId: poll.rightId },
+            heading: `Debate: ${poll.title}`,
+            sideOptions: [slug(left.name), slug(right.name), "#Draw"],
+            placeholder: `Defend your vote: ${poll.leftLabel} vs ${poll.rightLabel}!`,
+            compact: true
+          });
+        }
+      }
+    });
+  }
+
+  /* -------------------- Inspired / Copycats View -------------------- */
+  function renderInspired() {
+    const grid = document.getElementById("inspired-grid");
+    const countEl = document.getElementById("inspired-count");
+    const pillEl = document.getElementById("inspired-count-pill");
+    const hubEl = document.getElementById("hub-inspired-count");
+    const mentionsEl = document.getElementById("inspired-honorable");
+    if (!grid) return;
+
+    // Strictly keep only pairs where BOTH characters exist in the roster
+    const validPairs = INSPIRED_PAIRS.filter((p) => getChar(p.original.id) && getChar(p.inspired.id));
+    if (pillEl) pillEl.textContent = `${validPairs.length} verified pairings`;
+    if (hubEl) hubEl.textContent = `${validPairs.length} pairings →`;
+
+    const f = state.inspiredFilter || "All";
+    const filtered = validPairs.filter((p) => {
+      if (f === "All") return true;
+      if (f === "DC → Marvel" || f === "Marvel → DC") return p.direction === f;
+      return p.relationType === f;
+    });
+
+    if (countEl) {
+      countEl.innerHTML = `Showing <strong>${filtered.length}</strong> of <strong>${validPairs.length}</strong> pairings` +
+        (f !== "All" ? ` · Filter: <strong>${escapeHtml(f)}</strong>` : "");
     }
-    document.querySelectorAll("[data-comment-sort]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        state.commentSort = btn.dataset.commentSort;
-        document.querySelectorAll("[data-comment-sort]").forEach((b) =>
+
+    if (!filtered.length) {
+      grid.innerHTML = `
+        <div class="empty-state" style="grid-column:1 / -1;">
+          <h3>No pairings matched</h3>
+          <p>Try switching back to All Pairs.</p>
+          <button type="button" class="btn btn-secondary btn-sm" id="inspired-reset-btn">Show All Pairs</button>
+        </div>`;
+      const rb = document.getElementById("inspired-reset-btn");
+      if (rb) {
+        rb.addEventListener("click", () => {
+          state.inspiredFilter = "All";
+          document.querySelectorAll("#inspired-filter-group .filter-btn").forEach((b) =>
+            b.classList.toggle("active", b.dataset.inspiredFilter === "All")
+          );
+          renderInspired();
+        });
+      }
+      return;
+    }
+
+    grid.innerHTML = filtered
+      .map((p) => {
+        const origChar = getChar(p.original.id);
+        const inspChar = getChar(p.inspired.id);
+        const dirCls = p.direction === "DC → Marvel" ? "is-dc-to-marvel" : "is-marvel-to-dc";
+        const yearGap = Math.max(0, (p.inspired.year || 0) - (p.original.year || 0));
+
+        return `
+        <article class="inspired-card" data-pair-id="${escapeHtml(p.id)}">
+          <div class="inspired-card-top">
+            <span class="inspired-dir-badge ${dirCls}">${escapeHtml(p.direction)}</span>
+            <span class="inspired-rel-badge">${escapeHtml(p.relationType)}</span>
+          </div>
+
+          <div class="inspired-matchup">
+            <button type="button" class="inspired-fighter ${universeClass(origChar.universe)}" data-action="open-detail" data-id="${escapeHtml(origChar.id)}" title="Open ${escapeHtml(origChar.name)}'s full profile">
+              <span class="inspired-role-tag is-original">★ Came First</span>
+              <span class="inspired-portrait-wrap">
+                <img src="${escapeHtml(origChar.imageUrl)}" alt="${escapeHtml(origChar.name)} portrait" loading="lazy" data-char-id="${escapeHtml(origChar.id)}">
+              </span>
+              <h3 class="inspired-name">${escapeHtml(origChar.name)}</h3>
+              <div class="inspired-meta-badges">
+                <span class="badge ${universeBadgeClass(origChar.universe)}">${escapeHtml(origChar.universe)}</span>
+                <span class="inspired-year-pill">${escapeHtml(p.original.year)}</span>
+              </div>
+              <span class="inspired-issue">${escapeHtml(p.original.firstAppearance)}</span>
+            </button>
+
+            <div class="inspired-center" aria-hidden="true">
+              <span class="inspired-arrow-pill">→</span>
+              <span class="inspired-gap-yrs">+${yearGap} yr${yearGap === 1 ? "" : "s"}</span>
+            </div>
+
+            <button type="button" class="inspired-fighter ${universeClass(inspChar.universe)}" data-action="open-detail" data-id="${escapeHtml(inspChar.id)}" title="Open ${escapeHtml(inspChar.name)}'s full profile">
+              <span class="inspired-role-tag">Inspired / Parallel</span>
+              <span class="inspired-portrait-wrap">
+                <img src="${escapeHtml(inspChar.imageUrl)}" alt="${escapeHtml(inspChar.name)} portrait" loading="lazy" data-char-id="${escapeHtml(inspChar.id)}">
+              </span>
+              <h3 class="inspired-name">${escapeHtml(inspChar.name)}</h3>
+              <div class="inspired-meta-badges">
+                <span class="badge ${universeBadgeClass(inspChar.universe)}">${escapeHtml(inspChar.universe)}</span>
+                <span class="inspired-year-pill">${escapeHtml(p.inspired.year)}</span>
+              </div>
+              <span class="inspired-issue">${escapeHtml(p.inspired.firstAppearance)}</span>
+            </button>
+          </div>
+
+          <p class="inspired-summary">${escapeHtml(p.summary)}</p>
+
+          <div class="inspired-card-foot">
+            <div class="inspired-foot-links">
+              <span>${escapeHtml(p.original.year)} → ${escapeHtml(p.inspired.year)}</span>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" data-action="inspired-compare" data-left="${escapeHtml(origChar.id)}" data-right="${escapeHtml(inspChar.id)}">
+              Compare Them →
+            </button>
+          </div>
+        </article>`;
+      })
+      .join("");
+
+    if (mentionsEl && INSPIRED_MENTIONS.length) {
+      mentionsEl.innerHTML = `
+        <h3>Notable Non-Roster Parallels (Honorable Mentions)</h3>
+        <ul>
+          ${INSPIRED_MENTIONS.map((m) => `<li>${escapeHtml(m)}</li>`).join("")}
+        </ul>`;
+    }
+
+    bindAllFallbackImages(grid);
+  }
+
+  function bindInspiredEvents() {
+    const group = document.getElementById("inspired-filter-group");
+    if (group) {
+      group.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-inspired-filter]");
+        if (!btn) return;
+        state.inspiredFilter = btn.dataset.inspiredFilter;
+        group.querySelectorAll("[data-inspired-filter]").forEach((b) =>
           b.classList.toggle("active", b === btn)
         );
-        renderComments();
+        renderInspired();
       });
-    });
+    }
+
     document.addEventListener("click", (e) => {
-      const btn = e.target.closest("[data-action='comment-like'], [data-action='comment-delete']");
-      if (!btn) return;
-      if (btn.dataset.action === "comment-like") toggleCommentLike(btn.dataset.commentId);
-      if (btn.dataset.action === "comment-delete") deleteComment(btn.dataset.commentId);
+      const cmpBtn = e.target.closest("[data-action='inspired-compare']");
+      if (!cmpBtn) return;
+      const leftId = cmpBtn.dataset.left;
+      const rightId = cmpBtn.dataset.right;
+      if (leftId && rightId && window.BattleHubActions) {
+        window.BattleHubActions.openArena(leftId, rightId, "base");
+        showToast("Loaded both fighters into Comparison Arena!");
+      }
     });
   }
 
   function init() {
+    window.showBattleHubToast = showToast;
+    window.BattleHubActions = {
+      openCharacter: (id) => openDetailModal(id),
+      openWeapon: (id) => openWeaponModal(id),
+      openArena: (left, right, mode) => {
+        if (left) state.arenaLeftId = left;
+        if (right) state.arenaRightId = right;
+        if (mode) state.arenaMode = mode;
+        state.pinnedIds = [state.arenaLeftId, state.arenaRightId];
+        syncArenaDropdowns();
+        updateCompareCountBadges();
+        renderRoster();
+        renderArena();
+        jumpToCompare(true);
+      },
+      goToRoute: (r) => applyRoute(r, true)
+    };
+
     renderHeroStats();
     populateArenaDropdowns();
-    populateCommentFighters();
     updateCompareCountBadges();
     renderRoster();
     renderRankings();
     renderWeapons();
     renderPolls();
+    renderInspired();
     renderArena();
-    renderComments();
     bindEvents();
     bindWeaponEvents();
-    bindCommentEvents();
+    bindInspiredEvents();
+    bindPollDebateEvents();
+
+    if (window.DebateHub) window.DebateHub.refresh();
+
     applyRoute(window.location.hash || "home", false);
   }
 

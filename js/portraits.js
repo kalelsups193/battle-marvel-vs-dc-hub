@@ -379,6 +379,14 @@
             <circle cx="0" cy="0" r="92" fill="${primary}" stroke="${accent}" stroke-width="6"/>
             <text x="0" y="42" text-anchor="middle" fill="#0b0d14" font-family="Impact, Arial Black, sans-serif" font-size="112" font-weight="900">S</text>
           </g>`;
+      case "divine-halo":
+        return `
+          <g transform="translate(300 310)" filter="url(#glow)">
+            <circle cx="0" cy="0" r="144" fill="none" stroke="${primary}" stroke-width="6" stroke-dasharray="10 8" opacity="0.85"/>
+            <circle cx="0" cy="0" r="108" fill="${primary}" opacity="0.2" stroke="${accent}" stroke-width="6"/>
+            <polygon points="0,-138 24,-34 128,-38 38,16 74,116 0,48 -74,116 -38,16 -128,-38 -24,-34" fill="${primary}" opacity="0.85" stroke="${accent}" stroke-width="4"/>
+            <circle cx="0" cy="0" r="38" fill="${secondary}" stroke="${accent}" stroke-width="6"/>
+          </g>`;
       case "necrosword":
       case "twin-blade":
       case "twin-daggers":

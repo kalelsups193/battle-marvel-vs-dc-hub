@@ -1930,6 +1930,54 @@ window.BATTLE_HUB_DATA = {
       rightLabel: "Deathstroke",
       usePeakForm: false,
       seedVotes: { left: 15810, right: 14370 }
+    },
+    {
+      id: "poll-presence-vs-toaa",
+      title: "The Presence vs The One Above All",
+      subtitle: "Supreme Creator of DC vs Supreme Creator of Marvel",
+      tag: "TIER 0 SHOWDOWN",
+      leftId: "the-presence",
+      rightId: "the-one-above-all",
+      leftLabel: "The Presence",
+      rightLabel: "The One Above All",
+      usePeakForm: true,
+      seedVotes: { left: 19420, right: 20180 }
+    },
+    {
+      id: "poll-lucifer-vs-beyonder",
+      title: "Lucifer Morningstar vs The Beyonder",
+      subtitle: "Infinite Will of the Lightbringer vs Pre-Retcon Beyond Realm",
+      tag: "OUTERVERSAL CLASH",
+      leftId: "lucifer-morningstar",
+      rightId: "beyonder",
+      leftLabel: "Lucifer Morningstar",
+      rightLabel: "Pre-Retcon Beyonder",
+      usePeakForm: true,
+      seedVotes: { left: 16850, right: 15290 }
+    },
+    {
+      id: "poll-mandrakk-vs-cas",
+      title: "Mandrakk vs Cosmic Armor Superman",
+      subtitle: "Vampire of Story vs Narrative Guardian of the Overvoid",
+      tag: "NIL SPHERE WAR",
+      leftId: "mandrakk",
+      rightId: "superman",
+      leftLabel: "Mandrakk",
+      rightLabel: "Cosmic Armor Superman",
+      usePeakForm: true,
+      seedVotes: { left: 8420, right: 14910 }
+    },
+    {
+      id: "poll-darkest-knight-vs-doom",
+      title: "The Darkest Knight vs God Emperor Doom",
+      subtitle: "Crisis-Energy Batgod vs Master of Battleworld",
+      tag: "GOD-KILLER DUEL",
+      leftId: "the-darkest-knight",
+      rightId: "doctor-doom",
+      leftLabel: "The Darkest Knight",
+      rightLabel: "God Emperor Doom",
+      usePeakForm: true,
+      seedVotes: { left: 13640, right: 15980 }
     }
   ],
 

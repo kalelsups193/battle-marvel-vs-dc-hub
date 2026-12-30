@@ -574,9 +574,15 @@
   /* ---------- Enrich ALL Characters ---------- */
   (DATA.characters || []).forEach((c) => {
     const ov = CHAR_OFFICIAL[c.id];
-    c.sources = buildDefaultCharSources(c);
-    c.keyIssues = ov && ov.keyIssues ? ov.keyIssues : parseKeyIssuesFromText(c);
-    c.bestAppearances = deriveBestAppearances(c);
+    if (!Array.isArray(c.sources) || !c.sources.length) {
+      c.sources = buildDefaultCharSources(c);
+    }
+    if (!Array.isArray(c.keyIssues) || !c.keyIssues.length) {
+      c.keyIssues = ov && ov.keyIssues ? ov.keyIssues : parseKeyIssuesFromText(c);
+    }
+    if (!c.bestAppearances || !Object.keys(c.bestAppearances).length) {
+      c.bestAppearances = deriveBestAppearances(c);
+    }
   });
 
   /* ---------- Curated Weapon Sources & Key Issues ---------- */
@@ -722,5 +728,97 @@
       meta && meta.keyIssues
         ? meta.keyIssues
         : [w.origin.sourceMedia, w.greatestFeat.source].filter(Boolean);
+
+    const ws = w.stats || {};
+    const wOvr = ((ws.destructivePower || 0) + (ws.versatility || 0) + (ws.durability || 0) + (ws.cosmicScale || 0)) / 4;
+    if ((ws.cosmicScale || 0) >= 96 || wOvr >= 95) {
+      w.powerTier = "Omniversal / Cosmic";
+    } else if (wOvr >= 88) {
+      w.powerTier = "Universal";
+    } else {
+      w.powerTier = "Planetary";
+    }
+  });
+
+  /* ---------- Canonical Power Tier Normalization (Base & Peak) ---------- */
+  const BOUNDLESS_IDS = new Set([
+    "the-presence",
+    "the-one-above-all",
+    "the-source-overvoid",
+    "elaine-belloc",
+    "the-one-below-all"
+  ]);
+
+  const OUTERVERSAL_IDS = new Set([
+    "michael-demiurgos",
+    "lucifer-morningstar",
+    "the-fulcrum",
+    "living-tribunal",
+    "beyonder",
+    "mandrakk",
+    "the-darkest-knight",
+    "doctor-manhattan",
+    "mr-mxyzptlk",
+    "spectre",
+    "eternity",
+    "infinity",
+    "mistress-death",
+    "oblivion",
+    "death-endless",
+    "destiny-endless",
+    "dream-endless",
+    "destruction-endless",
+    "desire-endless",
+    "despair-endless",
+    "delirium-endless"
+  ]);
+
+  // Characters whose Peak Multiversal Form reaches Outerversal tier
+  const PEAK_OUTERVERSAL_IDS = new Set([
+    "superman",       // Cosmic Armor Superman (Thought Robot)
+    "doctor-doom",    // God Emperor Doom
+    "thor",           // Rune King Thor
+    "darkseid",       // True Form Darkseid
+    "jean-grey",      // White Phoenix of the Crown
+    "scarlet-witch",  // Chaos Nexus / Unbound Wanda
+    "doctor-strange", // Classic / Black Priest / Heart of the Universe
+    "thanos",         // Astral Regulator / Heart of the Universe Thanos
+    "knull",          // Full King in Black / Primordial Abyss
+    "galactus"        // Lifebringer Galactus
+  ]);
+
+  const TIER_RANK_MAP = {
+    "Boundless / Omniversal": 1,
+    "Outerversal": 2,
+    "Multiversal": 3,
+    "Universal": 4,
+    "Planetary": 5,
+    "Street Level": 6
+  };
+
+  (DATA.characters || []).forEach((c) => {
+    if (BOUNDLESS_IDS.has(c.id)) {
+      c.tier = "Boundless / Omniversal";
+      c.peakTier = "Boundless / Omniversal";
+    } else if (OUTERVERSAL_IDS.has(c.id)) {
+      c.tier = "Outerversal";
+      c.peakTier = "Outerversal";
+    } else if (c.tier === "Multiversal") {
+      c.tier = "Multiversal";
+      c.peakTier = PEAK_OUTERVERSAL_IDS.has(c.id) ? "Outerversal" : "Multiversal";
+    } else if (c.tier === "Cosmic" || c.tier === "Omega") {
+      c.tier = "Universal";
+      c.peakTier = PEAK_OUTERVERSAL_IDS.has(c.id) ? "Outerversal" : "Multiversal";
+    } else if (c.tier === "Alpha") {
+      c.tier = "Planetary";
+      c.peakTier = PEAK_OUTERVERSAL_IDS.has(c.id) ? "Outerversal" : "Universal";
+    } else {
+      c.tier = "Street Level";
+      c.peakTier = "Planetary";
+    }
+    c.tierRank = TIER_RANK_MAP[c.tier] || 6;
+    c.peakTierRank = TIER_RANK_MAP[c.peakTier] || c.tierRank;
+    c.isCosmicOuterversal = c.tier === "Boundless / Omniversal" || c.tier === "Outerversal";
+    c.isPeakCosmicOuterversal = c.isCosmicOuterversal || PEAK_OUTERVERSAL_IDS.has(c.id);
   });
 })();
