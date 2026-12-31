@@ -293,10 +293,7 @@
     setTxt("hub-villains-count", `${villainCount} fighters →`);
     setTxt("hub-weapons-count", `${WEAPONS.length} relics →`);
     setTxt("hub-polls-count", `${POLLS.length} active polls →`);
-    const debateTotals = window.DebateHub && typeof window.DebateHub.getTotals === "function"
-      ? window.DebateHub.getTotals()
-      : { total: 0 };
-    setTxt("hub-comments-count", `${debateTotals.total} ${debateTotals.total === 1 ? "take" : "takes"} →`);
+    setTxt("hub-comments-count", "Sign In & Debate →");
   }
 
   /* -------------------- Multi-Filter Engine (OR in group / AND across) -------------------- */
@@ -830,9 +827,7 @@
                 : ""
             }
             <button type="button" class="poll-debate-btn" data-action="poll-debate-toggle" data-poll-id="${escapeHtml(poll.id)}" aria-expanded="false">
-              <span data-poll-debate-count="poll:${escapeHtml(poll.id)}">💬 ${
-                window.DebateHub ? window.DebateHub.getThreadStats(`poll:${poll.id}`).total : 0
-              } takes</span>
+              <span>💬 Debate</span>
             </button>
             <button type="button" class="poll-arena-btn" data-action="poll-to-arena" data-left="${escapeHtml(left.id)}" data-right="${escapeHtml(right.id)}" data-mode="${poll.usePeakForm ? "peak" : "base"}">Compare Stats</button>
           </div>
@@ -1728,6 +1723,10 @@
       if (window.location.hash !== targetHash) {
         history.pushState(null, "", targetHash);
       }
+    }
+
+    if (viewName === "debates" && window.DebateHub && typeof window.DebateHub.onRouteChange === "function") {
+      window.DebateHub.onRouteChange(route);
     }
 
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -2802,7 +2801,9 @@
     bindInspiredEvents();
     bindPollDebateEvents();
 
-    if (window.DebateHub) window.DebateHub.refresh();
+    if (window.DebateHub && typeof window.DebateHub.refresh === "function") {
+      window.DebateHub.refresh();
+    }
 
     applyRoute(window.location.hash || "home", false);
   }

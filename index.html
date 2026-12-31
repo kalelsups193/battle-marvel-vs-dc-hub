@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=8">
+  <link rel="stylesheet" href="css/styles.css?v=12">
 </head>
 <body>
   <!-- Persistent Top Navigation Bar -->
@@ -159,10 +159,10 @@
             </a>
 
             <a href="#debates" class="hub-card hub-card--comments" data-route="debates">
-              <span class="hub-card-kicker">Open Discussion</span>
-              <h3>Debate Arena</h3>
-              <p>Pick a side, post nested replies, and upvote top arguments—no login required.</p>
-              <span class="hub-card-meta" id="hub-comments-count">9 takes →</span>
+              <span class="hub-card-kicker">Google Sign-In · Live Sync</span>
+              <h3>Community Debates</h3>
+              <p>Read every take across any device. Sign in with Google to post, reply, or upvote in real time.</p>
+              <span class="hub-card-meta" id="hub-comments-count">Sign In &amp; Debate →</span>
             </a>
           </div>
 
@@ -605,12 +605,12 @@
           <div class="section-head">
             <div>
               <span class="section-kicker">Community Battles</span>
-              <h1 class="section-title" id="debates-heading">Debate Arena</h1>
-              <p class="section-subtitle">Explore debates across fighters, legendary weapons, polls, and matchups. Enter your name (optional, defaults to Anonymous Fan) to post, reply, or upvote—saved right in your browser.</p>
+              <h1 class="section-title" id="debates-heading">Community Comments &amp; Debates</h1>
+              <p class="section-subtitle">Anyone can read live debates synced in real time with Cloud Firestore. Sign in with Google to post comments, start debates, reply, or upvote.</p>
             </div>
             <div class="polls-summary-pill">
               <span class="live-dot" aria-hidden="true"></span>
-              <span id="debates-count-pill">6 debates · 3 replies</span>
+              <span id="debates-count-pill">Live Firestore · Auth Locked</span>
             </div>
           </div>
 
@@ -786,8 +786,11 @@
   <script src="js/weapon-image-manifest.js"></script>
   <script src="js/portraits.js?v=5"></script>
   <script src="js/weapon-portraits.js"></script>
-  <script src="js/debates.js?v=4"></script>
-  <script src="js/app.js?v=7"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+  <script src="js/debates.js?v=9"></script>
+  <script src="js/app.js?v=10"></script>
   <script src="js/news-hub.js?v=1"></script>
 </body>
 </html>
