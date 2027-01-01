@@ -21,6 +21,7 @@ const firebaseConfig = {
 };
 
 const COLLECTION_NAME = "comments";
+const POLLS_COLLECTION = "polls";
 const MAX_TEXT_LEN = 2000;
 const MAX_TITLE_LEN = 120;
 const MAX_SIDE_LEN = 48;
@@ -115,8 +116,8 @@ const MAX_SIDE_LEN = 48;
   let fbAuth = null;
   let fbDb = null;
   let unsubscribeAuth = null;
-  let unsubscribeDebates = null;
-  let unsubscribeProfileComments = null;
+  let unsubscribeAllComments = null;
+  let unsubscribePolls = null;
   let firebaseInitialized = false;
 
   const state = {
@@ -124,11 +125,16 @@ const MAX_SIDE_LEN = 48;
     authReady: false,
     currentUser: null,
     submitting: false,
+    navMenuOpen: false,
+
+    // Single real-time cache of all docs from `comments` collection
+    allDocs: [],
+    commentsLoaded: false,
 
     // Dedicated Debate Forum (`section === "debate"`)
     loadingDebates: false,
     debateError: "",
-    debatesRaw: [], // All docs with section === "debate" (threads + replies)
+    debatesRaw: [], // Filtered client-side from allDocs
     debateCategory: "All", // All | Battle Matchup | Power Scaling | Movies & Series | Comics Lore
     debateSearch: "",
     debateSort: "newest", // newest | likes | replies
@@ -148,12 +154,19 @@ const MAX_SIDE_LEN = 48;
     profileTarget: null, // { mountEl, targetType: "character"|"weapon", targetId, title }
     loadingComments: false,
     commentError: "",
-    profileComments: [],
+    profileComments: [], // Filtered client-side from allDocs
     commentSort: "newest", // newest | likes
     commentDraft: "",
     commentComposerFocused: false,
     openCommentReplyFor: null,
-    commentReplyDrafts: {}
+    commentReplyDrafts: {},
+
+    // Live Battle Polls (`polls` collection — 1 user = 1 vote per poll, optionA/B + votesA/B + voters)
+    pollsLoaded: false,
+    pollsError: "",
+    pollsData: {}, // { [docId]: { optionA, optionB, votesA, votesB, hasCounts, voters: { [uid]: "A" | "B" } } }
+    pollsVoters: {}, // Kept in sync for backwards compatibility
+    pollSeedAttemptedUid: null
   };
 
   /* -------------------- Helpers -------------------- */
@@ -259,7 +272,10 @@ const MAX_SIDE_LEN = 48;
     }
     if (code === "auth/invalid-api-key") return "Invalid Firebase API key. Check firebaseConfig in js/debates.js.";
     if (code === "permission-denied") {
-      return "Firestore permission denied. Verify you are signed in and published the Firestore Security Rules.";
+      return "Firestore permission denied. Verify you are signed in (for posting/voting) and published the updated Firestore Security Rules.";
+    }
+    if (code === "failed-precondition") {
+      return "Firestore query precondition failed (missing index or database not initialized). Refresh after enabling Cloud Firestore.";
     }
     if (code === "unavailable") return "Cloud Firestore is temporarily unreachable. Check your internet connection.";
     return (err && err.message) ? err.message : "Something went wrong talking to Firebase.";
@@ -329,14 +345,133 @@ const MAX_SIDE_LEN = 48;
     }
   }
 
+  /* -------------------- Global Top-Navbar Auth Slot -------------------- */
+  function getShortFirstName(user) {
+    if (!user) return "Fan";
+    const full = String(user.displayName || user.email || "Fan").trim();
+    const first = full.split(/[\s@]+/)[0] || "Fan";
+    return first.length > 14 ? first.slice(0, 13) + "…" : first;
+  }
+
+  function renderGlobalAuthHeader() {
+    const slot = document.getElementById("global-auth-slot");
+    if (!slot) return;
+
+    if (state.currentUser) {
+      const fullName = String(state.currentUser.displayName || "Signed-in Fan");
+      const firstName = getShortFirstName(state.currentUser);
+      const email = String(state.currentUser.email || "");
+      slot.innerHTML = `
+        <div class="nav-auth-profile" id="nav-auth-profile">
+          <button type="button" class="nav-auth-user-btn ${state.navMenuOpen ? "is-open" : ""}" id="nav-auth-menu-btn" aria-expanded="${state.navMenuOpen ? "true" : "false"}" aria-haspopup="menu" aria-label="Account menu for ${escapeHtml(fullName)}">
+            ${renderAvatarHtml(state.currentUser.photoURL, fullName, "nav-auth-avatar")}
+            <span class="nav-auth-first-name">${escapeHtml(firstName)}</span>
+            <svg class="nav-auth-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+          </button>
+          <div class="nav-auth-dropdown ${state.navMenuOpen ? "is-open" : ""}" id="nav-auth-dropdown" role="menu">
+            <div class="nav-auth-dropdown-head">
+              ${renderAvatarHtml(state.currentUser.photoURL, fullName, "fb-avatar--sm")}
+              <div class="nav-auth-dropdown-meta">
+                <strong>${escapeHtml(fullName)}</strong>
+                ${email ? `<span>${escapeHtml(email)}</span>` : `<span>Signed in with Google</span>`}
+              </div>
+            </div>
+            <div class="nav-auth-dropdown-divider"></div>
+            <button type="button" class="nav-auth-signout-btn" data-fb-signout-trigger="1" role="menuitem">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                <polyline points="16 17 21 12 16 7"></polyline>
+                <line x1="21" y1="12" x2="9" y2="12"></line>
+              </svg>
+              <span>Sign Out</span>
+            </button>
+          </div>
+        </div>`;
+      return;
+    }
+
+    const authLoading = state.configured && (!state.authReady || !firebaseInitialized);
+    slot.innerHTML = `
+      <button type="button" class="nav-google-btn" id="nav-signin-btn" data-fb-signin-trigger="1" ${authLoading ? "disabled" : ""} aria-label="${authLoading ? "Loading Authentication" : "Sign in with Google"}">
+        ${googleIconSvg()}
+        <span class="nav-google-label-full">${authLoading ? "Loading Auth..." : "Sign in with Google"}</span>
+        <span class="nav-google-label-short">${authLoading ? "Loading…" : "Sign in"}</span>
+      </button>`;
+  }
+
+  /* -------------------- Client-Side Sync from Single `comments` Stream -------------------- */
+  function syncDerivedDocs() {
+    // 1. Dedicated Debates (`section === "debate"` or legacy debate docs without profile target)
+    state.debatesRaw = state.allDocs.filter((d) => {
+      if (d.section === "debate") return true;
+      if (d.section === "comment") return false;
+      // Legacy fallback: docs with a debate title/debateId and no character/weapon target
+      return Boolean((d.title || d.debateId) && !d.targetId && !d.topicKey);
+    });
+
+    // 2. Active Profile Comments (strictly scoped to current character or weapon)
+    if (state.profileTarget && state.profileTarget.targetId) {
+      const targetIdLower = String(state.profileTarget.targetId).toLowerCase();
+      const targetType = String(state.profileTarget.targetType || "").toLowerCase();
+      const legacyCharKey = `char:${targetIdLower}`;
+      const legacyWeaponKey = `weapon:${targetIdLower}`;
+      const legacyPrefixKey = `${targetType}:${targetIdLower}`;
+
+      state.profileComments = state.allDocs.filter((d) => {
+        if (d.section === "debate") return false;
+        const docTargetId = d.targetId ? String(d.targetId).toLowerCase() : "";
+        if (docTargetId) {
+          if (docTargetId !== targetIdLower) return false;
+          // If both specify targetType, match it so character vs weapon IDs never collide
+          if (d.targetType && targetType && String(d.targetType).toLowerCase() !== targetType) {
+            return false;
+          }
+          return true;
+        }
+        // Legacy fallback for older docs written with topicKey
+        if (d.topicKey) {
+          const tk = String(d.topicKey).toLowerCase();
+          return tk === legacyPrefixKey || (targetType === "character" && tk === legacyCharKey) || (targetType === "weapon" && tk === legacyWeaponKey);
+        }
+        return false;
+      });
+    } else {
+      state.profileComments = [];
+    }
+  }
+
+  function notifyPollsUpdated() {
+    if (typeof window.onBattleHubPollsUpdate === "function") {
+      try {
+        window.onBattleHubPollsUpdate();
+      } catch (err) {
+        console.error("[DebateHub] onBattleHubPollsUpdate error:", err);
+      }
+    }
+  }
+
+  function notifyAuthUpdated(user) {
+    if (typeof window.onBattleHubAuthUpdate === "function") {
+      try {
+        window.onBattleHubAuthUpdate(user || null);
+      } catch (err) {
+        console.error("[DebateHub] onBattleHubAuthUpdate error:", err);
+      }
+    }
+  }
+
   /* -------------------- Firebase Initialization (Compat SDK v10.14.1) -------------------- */
   function initFirebase() {
     state.configured = isFirebaseConfigured();
     if (!state.configured) {
       state.authReady = true;
       state.loadingDebates = false;
+      state.loadingComments = false;
+      state.pollsLoaded = true;
+      renderGlobalAuthHeader();
       renderDebateArena();
       renderProfileComments();
+      notifyPollsUpdated();
       return;
     }
 
@@ -345,15 +480,28 @@ const MAX_SIDE_LEN = 48;
     if (!isFirebaseSdkLoaded()) {
       state.authReady = false;
       state.loadingDebates = false;
-      state.debateError = "Firebase compat scripts failed to load. Check your network connection or ad-blocker and refresh the page.";
+      state.loadingComments = false;
+      state.pollsLoaded = false;
+      const sdkErr = "Firebase compat scripts failed to load. Check your network connection or ad-blocker and refresh the page.";
+      state.debateError = sdkErr;
+      state.commentError = sdkErr;
+      state.pollsError = sdkErr;
+      console.error("[DebateHub]", sdkErr);
+      renderGlobalAuthHeader();
       renderDebateArena();
       renderProfileComments();
+      notifyPollsUpdated();
       return;
     }
 
     state.debateError = "";
+    state.commentError = "";
+    state.pollsError = "";
     state.loadingDebates = true;
+    state.loadingComments = Boolean(state.profileTarget);
+    renderGlobalAuthHeader();
     renderDebateArena();
+    renderProfileComments();
 
     try {
       const firebase = window.firebase;
@@ -367,68 +515,129 @@ const MAX_SIDE_LEN = 48;
       fbAuth.getRedirectResult()
         .then((result) => {
           if (result && result.user) {
-            toast("Signed in with Google! Comments & debates unlocked.", "success");
+            toast("Signed in with Google! Comments, debates & live polls unlocked.", "success");
           }
         })
         .catch((err) => {
           if (err && err.code !== "auth/popup-closed-by-user") {
+            console.error("[DebateHub] redirect result error:", err);
             toast(friendlyFirebaseError(err), "error");
           }
         });
 
-      // Persistent Auth listener
+      // 1. Persistent Auth listener -> syncs Global Header, Comments, Debates & Live Polls
       if (!unsubscribeAuth) {
         unsubscribeAuth = fbAuth.onAuthStateChanged((user) => {
           state.currentUser = user || null;
+          if (!state.currentUser) {
+            state.pollSeedAttemptedUid = null;
+          }
           state.authReady = true;
+          state.navMenuOpen = false;
+          if (state.currentUser && typeof window.closePollSignInModal === "function") {
+            window.closePollSignInModal();
+          }
+          renderGlobalAuthHeader();
           renderDebateArena();
           renderProfileComments();
+          notifyAuthUpdated(state.currentUser);
+          maybeSeedFeaturedPolls();
         });
       }
 
-      // Persistent real-time listener for ALL DEBATES ONLY (`section == "debate"`)
-      // Note: Sorted client-side so NO composite Firestore index is required.
-      if (!unsubscribeDebates) {
-        unsubscribeDebates = fbDb
+      // 2. Single persistent listener on `comments` collection (NO compound where, NO orderBy)
+      //    Eliminates missing composite-index errors and keeps profile comments + debates instant.
+      if (!unsubscribeAllComments) {
+        unsubscribeAllComments = fbDb
           .collection(COLLECTION_NAME)
-          .where("section", "==", "debate")
           .onSnapshot(
             (snapshot) => {
+              state.commentsLoaded = true;
               state.loadingDebates = false;
+              state.loadingComments = false;
               state.debateError = "";
-              state.debatesRaw = snapshot.docs.map((docSnap) => normalizeDoc(docSnap));
+              state.commentError = "";
+              state.allDocs = snapshot.docs.map((docSnap) => normalizeDoc(docSnap));
+              syncDerivedDocs();
               renderDebateArena();
+              renderProfileComments();
             },
             (err) => {
+              const msg = friendlyFirebaseError(err);
+              console.error("[DebateHub] Firestore comments listener error:", err);
+              state.commentsLoaded = false;
               state.loadingDebates = false;
-              state.debateError = friendlyFirebaseError(err);
-              toast(state.debateError, "error");
+              state.loadingComments = false;
+              state.debateError = msg;
+              state.commentError = msg;
+              toast(msg, "error");
               renderDebateArena();
+              renderProfileComments();
             }
           );
       }
 
-      // If a character/weapon modal was already open before init completed, subscribe now
-      if (state.profileTarget) {
-        subscribeProfileComments(state.profileTarget.targetId);
+      // 3. Single persistent listener on `polls` collection (Live Battle Polls real-time sync)
+      //    Schema per doc: { optionA, optionB, votesA, votesB, voters: { [uid]: "A" | "B" } }
+      if (!unsubscribePolls) {
+        unsubscribePolls = fbDb
+          .collection(POLLS_COLLECTION)
+          .onSnapshot(
+            (snapshot) => {
+              const dataMap = {};
+              const votersMap = {};
+              snapshot.docs.forEach((docSnap) => {
+                const norm = normalizePollDoc(docSnap);
+                dataMap[docSnap.id] = norm;
+                votersMap[docSnap.id] = norm.voters;
+              });
+              state.pollsData = dataMap;
+              state.pollsVoters = votersMap;
+              state.pollsLoaded = true;
+              state.pollsError = "";
+              notifyPollsUpdated();
+              maybeSeedFeaturedPolls();
+            },
+            (err) => {
+              const msg = friendlyFirebaseError(err);
+              console.error("[DebateHub] Firestore polls listener error:", err);
+              state.pollsLoaded = false;
+              state.pollsError = msg;
+              notifyPollsUpdated();
+            }
+          );
       }
     } catch (err) {
+      const msg = `Could not initialize Firebase: ${friendlyFirebaseError(err)}`;
+      console.error("[DebateHub]", msg, err);
       state.authReady = false;
       state.loadingDebates = false;
-      state.debateError = `Could not initialize Firebase: ${friendlyFirebaseError(err)}`;
+      state.loadingComments = false;
+      state.debateError = msg;
+      state.commentError = msg;
+      state.pollsError = msg;
+      renderGlobalAuthHeader();
       renderDebateArena();
       renderProfileComments();
+      notifyPollsUpdated();
     }
   }
 
   function normalizeDoc(docSnap) {
     const d = docSnap.data() || {};
+    let section = "";
+    if (d.section === "comment" || d.section === "comments") section = "comment";
+    else if (d.section === "debate" || d.section === "debates") section = "debate";
+    else if (d.targetId || (d.topicKey && /^(char|weapon):/i.test(String(d.topicKey)))) section = "comment";
+    else section = "debate";
+
     return {
       id: docSnap.id,
       text: String(d.text || ""),
-      section: d.section === "comment" ? "comment" : "debate",
+      section,
       targetType: d.targetType || null,
       targetId: d.targetId || null,
+      topicKey: d.topicKey || null,
       debateId: d.debateId || null,
       parentId: d.parentId || null,
       title: String(d.title || ""),
@@ -444,57 +653,216 @@ const MAX_SIDE_LEN = 48;
     };
   }
 
-  /* -------------------- Scoped Per-Profile Comment Subscription -------------------- */
+  /* -------------------- Scoped Per-Profile Comment View Sync -------------------- */
   function unsubscribeCurrentProfileComments() {
-    if (unsubscribeProfileComments) {
-      try {
-        unsubscribeProfileComments();
-      } catch {}
-      unsubscribeProfileComments = null;
-    }
+    // Single persistent listener stays active; just clear the active target filter.
+    state.loadingComments = false;
   }
 
-  function subscribeProfileComments(targetId) {
-    unsubscribeCurrentProfileComments();
-    state.profileComments = [];
-    state.commentError = "";
+  function subscribeProfileComments() {
     state.openCommentReplyFor = null;
     state.commentDraft = "";
     state.commentComposerFocused = false;
     state.commentReplyDrafts = {};
 
-    if (!state.configured || !fbDb || !targetId) {
+    if (!state.configured || !isFirebaseSdkLoaded()) {
       state.loadingComments = false;
+      state.profileComments = [];
       renderProfileComments();
       return;
     }
 
-    state.loadingComments = true;
+    if (!state.commentsLoaded && !state.commentError) {
+      state.loadingComments = true;
+    } else {
+      state.loadingComments = false;
+    }
+
+    syncDerivedDocs();
     renderProfileComments();
+  }
+
+  /* -------------------- Live Battle Polls (Cloud Firestore `runTransaction` + Auto-Seed) -------------------- */
+  function normalizeVoteChoice(val) {
+    if (val === "A" || val === "left") return "A";
+    if (val === "B" || val === "right") return "B";
+    return null;
+  }
+
+  function normalizePollDoc(docSnap) {
+    const d = docSnap.data() || {};
+    const rawVoters = (d.voters && typeof d.voters === "object") ? d.voters : {};
+    const voters = {};
+    Object.keys(rawVoters).forEach((uid) => {
+      const c = normalizeVoteChoice(rawVoters[uid]);
+      if (c) voters[uid] = c;
+    });
+    const hasA = typeof d.votesA === "number" && Number.isFinite(d.votesA);
+    const hasB = typeof d.votesB === "number" && Number.isFinite(d.votesB);
+    return {
+      optionA: String(d.optionA || ""),
+      optionB: String(d.optionB || ""),
+      votesA: hasA ? Math.max(0, Math.floor(d.votesA)) : null,
+      votesB: hasB ? Math.max(0, Math.floor(d.votesB)) : null,
+      hasCounts: hasA && hasB,
+      voters
+    };
+  }
+
+  async function maybeSeedFeaturedPolls() {
+    if (!state.currentUser || !state.pollsLoaded || !fbDb || !state.configured) return;
+    if (state.pollSeedAttemptedUid === state.currentUser.uid) return;
+    state.pollSeedAttemptedUid = state.currentUser.uid;
+
+    const featured = (window.BATTLE_HUB_DATA && Array.isArray(window.BATTLE_HUB_DATA.featuredPolls))
+      ? window.BATTLE_HUB_DATA.featuredPolls
+      : [];
+    const missing = featured.filter((p) => !state.pollsData[p.id] || !state.pollsData[p.id].hasCounts);
+    if (!missing.length) return;
+
+    const FieldValue = window.firebase.firestore.FieldValue;
+    for (const poll of missing) {
+      const cleanId = String(poll.id || "").replace(/[^a-zA-Z0-9_-]/g, "_");
+      if (!cleanId) continue;
+      const pollRef = fbDb.collection(POLLS_COLLECTION).doc(cleanId);
+      const seedA = Math.max(0, Math.floor(Number(poll.seedVotes && poll.seedVotes.left) || 0));
+      const seedB = Math.max(0, Math.floor(Number(poll.seedVotes && poll.seedVotes.right) || 0));
+      try {
+        await fbDb.runTransaction(async (tx) => {
+          const snap = await tx.get(pollRef);
+          if (!snap.exists) {
+            tx.set(pollRef, {
+              optionA: String(poll.leftLabel || "Fighter A"),
+              optionB: String(poll.rightLabel || "Fighter B"),
+              votesA: seedA,
+              votesB: seedB,
+              voters: {},
+              updatedAt: FieldValue.serverTimestamp()
+            });
+            return;
+          }
+          // Upgrade legacy doc that only stored `voters` map without numeric `votesA` / `votesB`
+          const d = snap.data() || {};
+          if (typeof d.votesA !== "number" || typeof d.votesB !== "number") {
+            const rawVoters = (d.voters && typeof d.voters === "object") ? d.voters : {};
+            const normVoters = {};
+            let extraA = 0;
+            let extraB = 0;
+            Object.keys(rawVoters).forEach((k) => {
+              const c = normalizeVoteChoice(rawVoters[k]);
+              if (c === "A") { normVoters[k] = "A"; extraA += 1; }
+              else if (c === "B") { normVoters[k] = "B"; extraB += 1; }
+            });
+            tx.set(pollRef, {
+              optionA: String(d.optionA || poll.leftLabel || "Fighter A"),
+              optionB: String(d.optionB || poll.rightLabel || "Fighter B"),
+              votesA: seedA + extraA,
+              votesB: seedB + extraB,
+              voters: normVoters,
+              updatedAt: FieldValue.serverTimestamp()
+            });
+          }
+        });
+      } catch (err) {
+        // Non-blocking: first vote transaction will also seed if needed
+        console.warn("[DebateHub] poll auto-seed skipped for", cleanId, err && err.code);
+      }
+    }
+  }
+
+  async function castPollVote(docIdOrOpts, legacySide) {
+    const opts = (docIdOrOpts && typeof docIdOrOpts === "object")
+      ? docIdOrOpts
+      : { docId: docIdOrOpts, choice: legacySide };
+
+    if (!state.currentUser) {
+      if (typeof window.openPollSignInModal === "function") {
+        window.openPollSignInModal();
+      } else {
+        toast("Please sign in with Google to vote", "info");
+      }
+      return { ok: false, reason: "unauthenticated" };
+    }
+    if (!fbDb || !state.configured || !isFirebaseSdkLoaded()) {
+      toast("Live Polls database is not ready yet. Please try again in a moment.", "error");
+      return { ok: false, reason: "not-ready" };
+    }
+
+    const cleanDocId = String(opts.docId || "").replace(/[^a-zA-Z0-9_-]/g, "_");
+    const safeChoice = normalizeVoteChoice(opts.choice);
+    if (!cleanDocId || !safeChoice) return { ok: false, reason: "invalid" };
+
+    const uid = state.currentUser.uid;
+    const seedA = Math.max(0, Math.floor(Number(opts.seedA) || 0));
+    const seedB = Math.max(0, Math.floor(Number(opts.seedB) || 0));
+    const fallbackOptA = String(opts.optionA || "Option A");
+    const fallbackOptB = String(opts.optionB || "Option B");
+    const FieldValue = window.firebase.firestore.FieldValue;
+    const pollRef = fbDb.collection(POLLS_COLLECTION).doc(cleanDocId);
 
     try {
-      // Strictly scoped query: only comments for THIS specific character or weapon
-      unsubscribeProfileComments = fbDb
-        .collection(COLLECTION_NAME)
-        .where("section", "==", "comment")
-        .where("targetId", "==", String(targetId))
-        .onSnapshot(
-          (snapshot) => {
-            state.loadingComments = false;
-            state.commentError = "";
-            state.profileComments = snapshot.docs.map((docSnap) => normalizeDoc(docSnap));
-            renderProfileComments();
-          },
-          (err) => {
-            state.loadingComments = false;
-            state.commentError = friendlyFirebaseError(err);
-            renderProfileComments();
-          }
-        );
+      const txResult = await fbDb.runTransaction(async (tx) => {
+        const snap = await tx.get(pollRef);
+
+        let optionA = fallbackOptA;
+        let optionB = fallbackOptB;
+        let votesA = seedA;
+        let votesB = seedB;
+        const nextVoters = {};
+
+        if (snap.exists) {
+          const d = snap.data() || {};
+          optionA = String(d.optionA || fallbackOptA);
+          optionB = String(d.optionB || fallbackOptB);
+
+          const rawVoters = (d.voters && typeof d.voters === "object") ? d.voters : {};
+          let legacyCountA = 0;
+          let legacyCountB = 0;
+          Object.keys(rawVoters).forEach((k) => {
+            const c = normalizeVoteChoice(rawVoters[k]);
+            if (c === "A") { nextVoters[k] = "A"; legacyCountA += 1; }
+            else if (c === "B") { nextVoters[k] = "B"; legacyCountB += 1; }
+          });
+
+          const hasCounts = typeof d.votesA === "number" && Number.isFinite(d.votesA)
+            && typeof d.votesB === "number" && Number.isFinite(d.votesB);
+          votesA = hasCounts ? Math.max(0, Math.floor(d.votesA)) : (seedA + legacyCountA);
+          votesB = hasCounts ? Math.max(0, Math.floor(d.votesB)) : (seedB + legacyCountB);
+        }
+
+        const prevChoice = nextVoters[uid] || null;
+        if (prevChoice === safeChoice) {
+          return { duplicate: true, prevChoice };
+        }
+
+        if (prevChoice === "A") votesA = Math.max(0, votesA - 1);
+        if (prevChoice === "B") votesB = Math.max(0, votesB - 1);
+
+        if (safeChoice === "A") votesA += 1;
+        if (safeChoice === "B") votesB += 1;
+
+        nextVoters[uid] = safeChoice;
+
+        tx.set(pollRef, {
+          optionA,
+          optionB,
+          votesA,
+          votesB,
+          voters: nextVoters,
+          updatedAt: FieldValue.serverTimestamp()
+        });
+
+        return { duplicate: false, prevChoice, votesA, votesB };
+      });
+
+      if (txResult && txResult.duplicate) {
+        return { ok: false, reason: "duplicate" };
+      }
+      return { ok: true, prevChoice: txResult ? txResult.prevChoice : null };
     } catch (err) {
-      state.loadingComments = false;
-      state.commentError = friendlyFirebaseError(err);
-      renderProfileComments();
+      console.error("[DebateHub] poll transaction error:", err);
+      toast(friendlyFirebaseError(err), "error");
+      return { ok: false, reason: "error", error: err };
     }
   }
 
@@ -553,8 +921,8 @@ const MAX_SIDE_LEN = 48;
     }
     if (!fbDb || !state.configured || !isFirebaseSdkLoaded()) return;
 
-    const pool = listType === "comment" ? state.profileComments : state.debatesRaw;
-    const item = pool.find((c) => c.id === docId);
+    const item = state.allDocs.find((c) => c.id === docId)
+      || (listType === "comment" ? state.profileComments : state.debatesRaw).find((c) => c.id === docId);
     if (!item) return;
 
     const uid = state.currentUser.uid;
@@ -565,6 +933,7 @@ const MAX_SIDE_LEN = 48;
         likes: alreadyLiked ? FieldValue.arrayRemove(uid) : FieldValue.arrayUnion(uid)
       });
     } catch (err) {
+      console.error("[DebateHub] toggleLike error:", err);
       toast(friendlyFirebaseError(err), "error");
     }
   }
@@ -576,8 +945,8 @@ const MAX_SIDE_LEN = 48;
     }
     if (!fbDb || !state.configured || !isFirebaseSdkLoaded()) return;
 
-    const pool = listType === "comment" ? state.profileComments : state.debatesRaw;
-    const item = pool.find((c) => c.id === docId);
+    const item = state.allDocs.find((c) => c.id === docId)
+      || (listType === "comment" ? state.profileComments : state.debatesRaw).find((c) => c.id === docId);
     if (!item || item.authorUid !== state.currentUser.uid) {
       toast("You can only delete your own posts.", "error");
       return;
@@ -1382,12 +1751,27 @@ const MAX_SIDE_LEN = 48;
   /* -------------------- Event Delegation -------------------- */
   function bindEvents() {
     document.addEventListener("click", (e) => {
-      // Auth triggers
+      // Global navbar profile dropdown toggle
+      if (e.target.closest("#nav-auth-menu-btn")) {
+        state.navMenuOpen = !state.navMenuOpen;
+        renderGlobalAuthHeader();
+        return;
+      }
+
+      // Close navbar dropdown when clicking outside
+      if (state.navMenuOpen && !e.target.closest("#nav-auth-profile")) {
+        state.navMenuOpen = false;
+        renderGlobalAuthHeader();
+      }
+
+      // Auth triggers (global navbar, Comments, Debates, Polls)
       if (e.target.closest("[data-fb-signin-trigger]")) {
         handleSignIn();
         return;
       }
-      if (e.target.closest("#fb-signout-btn")) {
+      if (e.target.closest("#fb-signout-btn") || e.target.closest("[data-fb-signout-trigger]")) {
+        state.navMenuOpen = false;
+        renderGlobalAuthHeader();
         handleSignOut();
         return;
       }
@@ -1629,9 +2013,15 @@ const MAX_SIDE_LEN = 48;
     });
 
     document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && state.newDebateModalOpen) {
-        state.newDebateModalOpen = false;
-        renderDebateArena();
+      if (e.key === "Escape") {
+        if (state.newDebateModalOpen) {
+          state.newDebateModalOpen = false;
+          renderDebateArena();
+        }
+        if (state.navMenuOpen) {
+          state.navMenuOpen = false;
+          renderGlobalAuthHeader();
+        }
       }
     });
   }
@@ -1647,10 +2037,15 @@ const MAX_SIDE_LEN = 48;
     if (clean === "debates" || clean === "comments") {
       renderDebateArena();
     }
+    if (state.navMenuOpen) {
+      state.navMenuOpen = false;
+      renderGlobalAuthHeader();
+    }
   }
 
   function init() {
     bindEvents();
+    renderGlobalAuthHeader();
     renderDebateArena();
     initFirebase();
   }
@@ -1663,9 +2058,24 @@ const MAX_SIDE_LEN = 48;
     unmountProfileComments,
     onRouteChange,
     refresh: renderDebateArena,
+    refreshHeader: renderGlobalAuthHeader,
     makeSideSlug,
     signIn: handleSignIn,
     signOut: handleSignOut,
+    getCurrentUser: () => state.currentUser,
+    isAuthReady: () => state.authReady,
+    isFirebaseConfigured: () => state.configured,
+    isPollsLoaded: () => state.pollsLoaded,
+    getPollsError: () => state.pollsError,
+    getPollData: (docId) => {
+      const cleanDocId = String(docId || "").replace(/[^a-zA-Z0-9_-]/g, "_");
+      return state.pollsData[cleanDocId] || null;
+    },
+    getPollVoters: (docId) => {
+      const cleanDocId = String(docId || "").replace(/[^a-zA-Z0-9_-]/g, "_");
+      return state.pollsVoters[cleanDocId] || {};
+    },
+    castPollVote,
     getTotals: () => {
       const threads = state.debatesRaw.filter((d) => !d.debateId && !d.parentId).length;
       return { roots: threads, replies: state.debatesRaw.length - threads, total: threads };

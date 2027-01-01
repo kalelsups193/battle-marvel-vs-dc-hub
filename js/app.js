@@ -49,8 +49,6 @@
     return unique;
   })();
 
-  const STORAGE_KEY_VOTES = "mvdc_battle_hub_votes_v1";
-  const STORAGE_KEY_CUSTOM_TALLIES = "mvdc_battle_hub_custom_tallies_v1";
   const STORAGE_KEY_COMMENTS = "mvdc_battle_hub_comments_v1";
   const STORAGE_KEY_LIKED_COMMENTS = "mvdc_battle_hub_liked_comments_v1";
 
@@ -118,9 +116,8 @@
     pinnedIds: ["superman", "doctor-doom"],
     pickerTarget: "left",
     pickerSearch: "",
-    userVotes: loadJson(STORAGE_KEY_VOTES, {}),
-    customTallies: loadJson(STORAGE_KEY_CUSTOM_TALLIES, {}),
     editingVoteIds: {},
+    votingBusyIds: {},
     comments: loadJson(STORAGE_KEY_COMMENTS, SEED_COMMENTS),
     likedComments: loadJson(STORAGE_KEY_LIKED_COMMENTS, {}),
     commentSort: "newest"
@@ -212,7 +209,51 @@
     });
   }
 
-  /* -------------------- Poll Helpers -------------------- */
+  /* -------------------- Poll Helpers (Cloud Firestore Real-Time `runTransaction`) -------------------- */
+  function openPollSignInModal() {
+    const modal = document.getElementById("poll-signin-modal");
+    if (!modal) {
+      showToast("Please sign in with Google to vote");
+      return;
+    }
+    modal.classList.add("open");
+    modal.setAttribute("aria-hidden", "false");
+    const btn = document.getElementById("poll-signin-modal-btn");
+    if (btn) setTimeout(() => btn.focus(), 60);
+  }
+
+  function closePollSignInModal() {
+    const modal = document.getElementById("poll-signin-modal");
+    if (!modal) return;
+    modal.classList.remove("open");
+    modal.setAttribute("aria-hidden", "true");
+  }
+
+  window.openPollSignInModal = openPollSignInModal;
+  window.closePollSignInModal = closePollSignInModal;
+
+  function getAuthUser() {
+    return (window.DebateHub && typeof window.DebateHub.getCurrentUser === "function")
+      ? window.DebateHub.getCurrentUser()
+      : null;
+  }
+
+  function getPollDoc(docId) {
+    if (window.DebateHub && typeof window.DebateHub.getPollData === "function") {
+      return window.DebateHub.getPollData(docId) || null;
+    }
+    return null;
+  }
+
+  function getPollVotersMap(docId) {
+    const doc = getPollDoc(docId);
+    if (doc && doc.voters) return doc.voters;
+    if (window.DebateHub && typeof window.DebateHub.getPollVoters === "function") {
+      return window.DebateHub.getPollVoters(docId) || {};
+    }
+    return {};
+  }
+
   function findMatchingFeaturedPoll(idA, idB) {
     return POLLS.find(
       (p) =>
@@ -223,7 +264,7 @@
 
   function getCustomPairKey(idA, idB) {
     const sorted = [idA, idB].sort();
-    return `custom:${sorted[0]}__${sorted[1]}`;
+    return `custom__${sorted[0]}__${sorted[1]}`;
   }
 
   function seedDeterministicVotes(pairKey) {
@@ -237,30 +278,77 @@
     };
   }
 
-  function getPollCounts(poll) {
-    const baseLeft = poll.seedVotes.left;
-    const baseRight = poll.seedVotes.right;
-    const myVote = state.userVotes[poll.id];
-    const left = baseLeft + (myVote === "left" ? 1 : 0);
-    const right = baseRight + (myVote === "right" ? 1 : 0);
-    const total = left + right;
-    const leftPct = total ? Math.round((left / total) * 100) : 50;
-    const rightPct = total ? 100 - leftPct : 50;
-    return { left, right, total, leftPct, rightPct, myVote };
+  function normalizeChoiceToSide(choice) {
+    if (choice === "A" || choice === "left") return "left";
+    if (choice === "B" || choice === "right") return "right";
+    return null;
   }
 
-  function castFeaturedVote(pollId, side) {
+  function getPollCounts(poll) {
+    const seedA = poll.seedVotes.left;
+    const seedB = poll.seedVotes.right;
+    const doc = getPollDoc(poll.id);
+    const voters = (doc && doc.voters) ? doc.voters : getPollVotersMap(poll.id);
+    const values = Object.values(voters);
+    const votersCountA = values.filter((v) => v === "A" || v === "left").length;
+    const votersCountB = values.filter((v) => v === "B" || v === "right").length;
+
+    const hasFirestoreCounts = Boolean(doc && doc.hasCounts);
+    const left = hasFirestoreCounts ? doc.votesA : (seedA + votersCountA);
+    const right = hasFirestoreCounts ? doc.votesB : (seedB + votersCountB);
+    const total = left + right;
+    const realTotal = votersCountA + votersCountB;
+
+    const user = getAuthUser();
+    const myVote = user ? normalizeChoiceToSide(voters[user.uid]) : null;
+    const leftPct = total ? Math.round((left / total) * 100) : 50;
+    const rightPct = total ? 100 - leftPct : 50;
+    return { left, right, total, realTotal, leftPct, rightPct, myVote, synced: hasFirestoreCounts };
+  }
+
+  async function castFeaturedVote(pollId, side) {
     const poll = POLLS.find((p) => p.id === pollId);
     if (!poll) return;
-    state.userVotes[pollId] = side;
-    delete state.editingVoteIds[pollId];
-    saveJson(STORAGE_KEY_VOTES, state.userVotes);
 
-    const winnerLabel = side === "left" ? poll.leftLabel : poll.rightLabel;
-    showToast(`Vote saved for ${winnerLabel}!`);
-    renderHeroStats();
+    const user = getAuthUser();
+    if (!user) {
+      openPollSignInModal();
+      return;
+    }
+
+    const counts = getPollCounts(poll);
+    if (counts.myVote === side) {
+      const label = side === "left" ? poll.leftLabel : poll.rightLabel;
+      showToast(`You already voted for ${label}.`);
+      return;
+    }
+
+    if (state.votingBusyIds[pollId]) return;
+    state.votingBusyIds[pollId] = true;
     renderPolls();
     renderArena();
+
+    try {
+      const choice = side === "left" ? "A" : "B";
+      const res = await window.DebateHub.castPollVote({
+        docId: pollId,
+        choice,
+        optionA: poll.leftLabel,
+        optionB: poll.rightLabel,
+        seedA: poll.seedVotes.left,
+        seedB: poll.seedVotes.right
+      });
+      if (res && res.ok) {
+        delete state.editingVoteIds[pollId];
+        const winnerLabel = side === "left" ? poll.leftLabel : poll.rightLabel;
+        showToast(counts.myVote ? `Vote switched to ${winnerLabel}!` : `Vote saved for ${winnerLabel}!`);
+      }
+    } finally {
+      delete state.votingBusyIds[pollId];
+      renderHeroStats();
+      renderPolls();
+      renderArena();
+    }
   }
 
   function getTotalCommunityVotes() {
@@ -758,11 +846,61 @@
     bindAllFallbackImages(tbody);
   }
 
-  /* -------------------- Live Battle Polls -------------------- */
+  /* -------------------- Live Battle Polls (Cloud Firestore) -------------------- */
   function renderPolls() {
     const grid = document.getElementById("polls-grid");
-    const votedCount = POLLS.filter((p) => Boolean(state.userVotes[p.id])).length;
-    document.getElementById("polls-user-summary").textContent = `${votedCount} / ${POLLS.length} voted by you`;
+    const bannerEl = document.getElementById("polls-auth-banner");
+    const user = getAuthUser();
+    const pollsError = (window.DebateHub && typeof window.DebateHub.getPollsError === "function")
+      ? window.DebateHub.getPollsError()
+      : "";
+    const authReady = (window.DebateHub && typeof window.DebateHub.isAuthReady === "function")
+      ? window.DebateHub.isAuthReady()
+      : true;
+    const isConfigured = (window.DebateHub && typeof window.DebateHub.isFirebaseConfigured === "function")
+      ? window.DebateHub.isFirebaseConfigured()
+      : true;
+
+    const votedCount = POLLS.filter((p) => Boolean(getPollCounts(p).myVote)).length;
+    const summaryEl = document.getElementById("polls-user-summary");
+    if (summaryEl) {
+      summaryEl.textContent = user
+        ? `${votedCount} / ${POLLS.length} voted by you`
+        : `Sign in to vote · ${POLLS.length} live polls`;
+    }
+
+    if (bannerEl) {
+      if (pollsError) {
+        bannerEl.innerHTML = `<div class="fb-error-state poll-error-banner" role="alert">${escapeHtml(pollsError)}</div>`;
+      } else if (!user) {
+        const loading = isConfigured && !authReady;
+        bannerEl.innerHTML = `
+          <div class="poll-signin-banner">
+            <div class="poll-signin-copy">
+              <strong>Sign in with Google to vote in Live Polls</strong>
+              <span>Everyone can view live results. One vote per user per poll — synced across all devices.</span>
+            </div>
+            <button type="button" class="fb-google-btn fb-google-btn--compact" data-fb-signin-trigger="1" ${loading ? "disabled" : ""}>
+              <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.25-.95 2.31-2.02 3.02l3.27 2.54c1.91-1.76 3.01-4.35 3.01-7.43 0-.72-.06-1.41-.19-2.08H12z"/>
+                <path fill="#4285F4" d="M12 22c2.7 0 4.96-.9 6.62-2.44l-3.27-2.54c-.9.6-2.06.96-3.35.96-2.58 0-4.77-1.74-5.55-4.08H3.07v2.62C4.72 19.8 8.09 22 12 22z"/>
+                <path fill="#FBBC05" d="M6.45 13.9A5.99 5.99 0 0 1 6.13 12c0-.66.11-1.3.32-1.9V7.48H3.07A9.99 9.99 0 0 0 2 12c0 1.61.39 3.14 1.07 4.52l3.38-2.62z"/>
+                <path fill="#34A853" d="M12 6.02c1.47 0 2.79.51 3.83 1.5l2.87-2.87C16.95 2.99 14.7 2 12 2 8.09 2 4.72 4.2 3.07 7.48l3.38 2.62c.78-2.34 2.97-4.08 5.55-4.08z"/>
+              </svg>
+              <span>${loading ? "Loading Auth..." : "Sign in with Google"}</span>
+            </button>
+          </div>`;
+      } else {
+        const first = String(user.displayName || user.email || "Fan").split(/[\s@]+/)[0];
+        bannerEl.innerHTML = `
+          <div class="poll-signedin-bar">
+            <span class="live-dot" aria-hidden="true"></span>
+            <span>Signed in as <strong>${escapeHtml(first)}</strong> · 1 vote per poll synced live via Cloud Firestore.</span>
+          </div>`;
+      }
+    }
+
+    if (!grid) return;
 
     grid.innerHTML = POLLS.map((poll) => {
       const left = getChar(poll.leftId);
@@ -770,7 +908,11 @@
       const counts = getPollCounts(poll);
       const hasVoted = Boolean(counts.myVote);
       const isEditing = Boolean(state.editingVoteIds[poll.id]);
-      const locked = hasVoted && !isEditing;
+      const isBusy = Boolean(state.votingBusyIds[poll.id]);
+      const votedLabel = counts.myVote === "left" ? poll.leftLabel : counts.myVote === "right" ? poll.rightLabel : "";
+
+      const leftDisabled = Boolean(isBusy || (user && hasVoted && (!isEditing || counts.myVote === "left")));
+      const rightDisabled = Boolean(isBusy || (user && hasVoted && (!isEditing || counts.myVote === "right")));
 
       return `
       <article class="poll-card" data-poll-id="${escapeHtml(poll.id)}">
@@ -780,17 +922,22 @@
             <h3 class="poll-title">${escapeHtml(poll.title)}</h3>
             <p class="poll-sub">${escapeHtml(poll.subtitle)}</p>
           </div>
-          ${hasVoted ? `<span class="badge badge-tier">Voted ✓</span>` : ""}
+          ${hasVoted ? `<span class="badge badge-tier poll-voted-badge">You voted for ${escapeHtml(votedLabel)}</span>` : ""}
         </div>
 
         <div class="poll-arena">
           <button type="button"
             class="poll-fighter-btn ${universeClass(left.universe)} ${counts.myVote === "left" ? "selected" : ""}"
             data-action="poll-vote" data-poll-id="${escapeHtml(poll.id)}" data-side="left"
-            ${locked ? "disabled" : ""}>
+            ${leftDisabled ? "disabled" : ""}>
             <img class="poll-portrait" src="${escapeHtml(left.imageUrl)}" alt="${escapeHtml(left.name)}" loading="lazy" data-char-id="${escapeHtml(left.id)}">
             <span class="poll-fighter-name">${escapeHtml(poll.leftLabel)}</span>
-            <span class="poll-fighter-vote-lbl">${counts.myVote === "left" ? "Your Vote ★" : "Click to Vote"}</span>
+            <span class="poll-fighter-vote-lbl">${
+              isBusy ? "Saving…"
+              : counts.myVote === "left" ? "Your Vote ★"
+              : user ? (isEditing ? "Switch Here" : "Click to Vote")
+              : "Sign in to Vote"
+            }</span>
           </button>
 
           <div class="poll-vs" aria-hidden="true">VS</div>
@@ -798,10 +945,15 @@
           <button type="button"
             class="poll-fighter-btn ${universeClass(right.universe)} ${counts.myVote === "right" ? "selected" : ""}"
             data-action="poll-vote" data-poll-id="${escapeHtml(poll.id)}" data-side="right"
-            ${locked ? "disabled" : ""}>
+            ${rightDisabled ? "disabled" : ""}>
             <img class="poll-portrait" src="${escapeHtml(right.imageUrl)}" alt="${escapeHtml(right.name)}" data-char-id="${escapeHtml(right.id)}">
             <span class="poll-fighter-name">${escapeHtml(poll.rightLabel)}</span>
-            <span class="poll-fighter-vote-lbl">${counts.myVote === "right" ? "Your Vote ★" : "Click to Vote"}</span>
+            <span class="poll-fighter-vote-lbl">${
+              isBusy ? "Saving…"
+              : counts.myVote === "right" ? "Your Vote ★"
+              : user ? (isEditing ? "Switch Here" : "Click to Vote")
+              : "Sign in to Vote"
+            }</span>
           </button>
         </div>
 
@@ -817,10 +969,10 @@
         </div>
 
         <div class="poll-footer">
-          <span><strong>${formatNumber(counts.total)}</strong> total votes · saved locally</span>
+          <span><strong>${formatNumber(counts.total)}</strong> total votes · live Firestore${counts.realTotal ? ` (+${counts.realTotal} verified)` : ""}</span>
           <div class="poll-footer-actions">
             ${
-              hasVoted
+              user && hasVoted
                 ? `<button type="button" class="poll-link-btn" data-action="poll-change" data-poll-id="${escapeHtml(poll.id)}">${
                     isEditing ? "Cancel" : "Change Vote"
                   }</button>`
@@ -1117,10 +1269,12 @@
       return {
         type: "featured",
         pollId: featured.id,
+        docId: featured.id,
         inverted,
         leftVotes: inverted ? counts.right : counts.left,
         rightVotes: inverted ? counts.left : counts.right,
         total: counts.total,
+        realTotal: counts.realTotal,
         leftPct: inverted ? counts.rightPct : counts.leftPct,
         rightPct: inverted ? counts.leftPct : counts.rightPct,
         myChoice: counts.myVote
@@ -1130,7 +1284,7 @@
               : "left"
             : counts.myVote
           : null,
-        label: "Synced with Featured Live Poll"
+        label: "Synced live with Featured Poll"
       };
     }
 
@@ -1138,11 +1292,18 @@
     const [sortedFirst] = [left.id, right.id].sort();
     const isLeftFirst = left.id === sortedFirst;
     const seed = seedDeterministicVotes(pairKey);
-    const savedChoiceId = state.userVotes[pairKey];
+    const doc = getPollDoc(pairKey);
+    const voters = (doc && doc.voters) ? doc.voters : getPollVotersMap(pairKey);
+    const values = Object.values(voters);
+    const votersCountA = values.filter((v) => v === "A" || v === "left").length;
+    const votersCountB = values.filter((v) => v === "B" || v === "right").length;
 
-    const votesFirst = seed.a + (savedChoiceId === sortedFirst ? 1 : 0);
-    const secondId = [left.id, right.id].sort()[1];
-    const votesSecond = seed.b + (savedChoiceId === secondId ? 1 : 0);
+    const hasFirestoreCounts = Boolean(doc && doc.hasCounts);
+    const votesFirst = hasFirestoreCounts ? doc.votesA : (seed.a + votersCountA);
+    const votesSecond = hasFirestoreCounts ? doc.votesB : (seed.b + votersCountB);
+
+    const user = getAuthUser();
+    const myFirstOrSecond = user ? normalizeChoiceToSide(voters[user.uid]) : null; // "left" = first, "right" = second
 
     const leftVotes = isLeftFirst ? votesFirst : votesSecond;
     const rightVotes = isLeftFirst ? votesSecond : votesFirst;
@@ -1150,16 +1311,26 @@
     const leftPct = total ? Math.round((leftVotes / total) * 100) : 50;
     const rightPct = 100 - leftPct;
 
+    let myChoice = null;
+    if (myFirstOrSecond) {
+      myChoice = isLeftFirst
+        ? myFirstOrSecond
+        : myFirstOrSecond === "left" ? "right" : "left";
+    }
+
     return {
       type: "custom",
       pairKey,
+      docId: pairKey,
+      isLeftFirst,
       leftVotes,
       rightVotes,
       total,
+      realTotal: votersCountA + votersCountB,
       leftPct,
       rightPct,
-      myChoice: savedChoiceId === left.id ? "left" : savedChoiceId === right.id ? "right" : null,
-      label: "Custom Arena Matchup Poll"
+      myChoice,
+      label: "Custom Arena Poll · live Firestore"
     };
   }
 
@@ -1291,16 +1462,25 @@
         </div>
 
         <div class="arena-vote-box">
-          <h5>Who Wins This Fight? Vote!</h5>
+          <div class="arena-vote-head">
+            <h5>Who Wins This Fight? Vote!</h5>
+            ${voteData.myChoice
+              ? `<span class="badge badge-tier poll-voted-badge">You voted for ${escapeHtml(voteData.myChoice === "left" ? left.name : right.name)}</span>`
+              : !getAuthUser()
+              ? `<span class="arena-vote-signin-note">Sign in with Google to vote</span>`
+              : ""}
+          </div>
           <div class="arena-vote-btns">
             <button type="button"
               class="arena-vote-btn ${universeClass(left.universe)} ${voteData.myChoice === "left" ? "selected" : ""}"
-              data-action="arena-vote" data-side="left">
+              data-action="arena-vote" data-side="left"
+              ${getAuthUser() && (voteData.myChoice === "left" || state.votingBusyIds[voteData.docId]) ? "disabled" : ""}>
               ${voteData.myChoice === "left" ? "✓ " : ""}${escapeHtml(left.name)}
             </button>
             <button type="button"
               class="arena-vote-btn ${universeClass(right.universe)} ${voteData.myChoice === "right" ? "selected" : ""}"
-              data-action="arena-vote" data-side="right">
+              data-action="arena-vote" data-side="right"
+              ${getAuthUser() && (voteData.myChoice === "right" || state.votingBusyIds[voteData.docId]) ? "disabled" : ""}>
               ${voteData.myChoice === "right" ? "✓ " : ""}${escapeHtml(right.name)}
             </button>
           </div>
@@ -1310,7 +1490,7 @@
           </div>
           <div class="arena-vote-meta">
             <span>${voteData.leftPct}% (${formatNumber(voteData.leftVotes)}) · ${voteData.rightPct}% (${formatNumber(voteData.rightVotes)})</span>
-            <span>${escapeHtml(voteData.label)}</span>
+            <span>${escapeHtml(voteData.label)}${voteData.realTotal ? ` (+${voteData.realTotal} verified)` : ""}</span>
           </div>
         </div>
       </div>
@@ -1335,7 +1515,13 @@
     }
   }
 
-  function handleArenaVote(side) {
+  async function handleArenaVote(side) {
+    const user = getAuthUser();
+    if (!user) {
+      openPollSignInModal();
+      return;
+    }
+
     const left = getChar(state.arenaLeftId);
     const right = getChar(state.arenaRightId);
     const featured = findMatchingFeaturedPoll(left.id, right.id);
@@ -1347,16 +1533,47 @@
           : side === "left"
           ? "right"
           : "left";
-      castFeaturedVote(featured.id, targetSide);
+      await castFeaturedVote(featured.id, targetSide);
       return;
     }
 
     const pairKey = getCustomPairKey(left.id, right.id);
+    const sorted = [left.id, right.id].sort();
+    const isLeftFirst = left.id === sorted[0];
+    const firstChar = isLeftFirst ? left : right;
+    const secondChar = isLeftFirst ? right : left;
+    const seed = seedDeterministicVotes(pairKey);
+    const choice = isLeftFirst
+      ? (side === "left" ? "A" : "B")
+      : (side === "left" ? "B" : "A");
+
     const chosen = side === "left" ? left : right;
-    state.userVotes[pairKey] = chosen.id;
-    saveJson(STORAGE_KEY_VOTES, state.userVotes);
-    showToast(`Arena vote saved for ${chosen.name}!`);
+    const voteData = getArenaVoteData(left, right);
+    if (voteData.myChoice === side) {
+      showToast(`You already voted for ${chosen.name}.`);
+      return;
+    }
+
+    if (state.votingBusyIds[pairKey]) return;
+    state.votingBusyIds[pairKey] = true;
     renderArena();
+
+    try {
+      const res = await window.DebateHub.castPollVote({
+        docId: pairKey,
+        choice,
+        optionA: firstChar.name,
+        optionB: secondChar.name,
+        seedA: seed.a,
+        seedB: seed.b
+      });
+      if (res && res.ok) {
+        showToast(voteData.myChoice ? `Vote switched to ${chosen.name}!` : `Arena vote saved for ${chosen.name}!`);
+      }
+    } finally {
+      delete state.votingBusyIds[pairKey];
+      renderArena();
+    }
   }
 
   /* -------------------- Shared Profile Enrichment Blocks -------------------- */
@@ -1993,16 +2210,28 @@
     document.getElementById("detail-modal-close").addEventListener("click", () => closeModal("detail-modal"));
     document.getElementById("picker-modal-close").addEventListener("click", () => closeModal("picker-modal"));
 
-    ["detail-modal", "picker-modal"].forEach((id) => {
-      document.getElementById(id).addEventListener("click", (e) => {
-        if (e.target.id === id) closeModal(id);
-      });
+    const pollModalClose = document.getElementById("poll-signin-modal-close");
+    const pollModalCancel = document.getElementById("poll-signin-modal-cancel");
+    if (pollModalClose) pollModalClose.addEventListener("click", closePollSignInModal);
+    if (pollModalCancel) pollModalCancel.addEventListener("click", closePollSignInModal);
+
+    ["detail-modal", "picker-modal", "poll-signin-modal"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) {
+        el.addEventListener("click", (e) => {
+          if (e.target.id === id) {
+            if (id === "poll-signin-modal") closePollSignInModal();
+            else closeModal(id);
+          }
+        });
+      }
     });
 
     document.addEventListener("keydown", (e) => {
       if (e.key === "Escape") {
         closeModal("detail-modal");
         closeModal("picker-modal");
+        closePollSignInModal();
       }
       if (e.key === "Enter" && e.target.matches('.card-media[data-action="open-detail"]')) {
         openDetailModal(e.target.dataset.id);
@@ -2810,8 +3039,22 @@
     bindInspiredEvents();
     bindPollDebateEvents();
 
+    window.onBattleHubPollsUpdate = () => {
+      renderHeroStats();
+      renderPolls();
+      renderArena();
+    };
+    window.onBattleHubAuthUpdate = () => {
+      renderHeroStats();
+      renderPolls();
+      renderArena();
+    };
+
     if (window.DebateHub && typeof window.DebateHub.refresh === "function") {
       window.DebateHub.refresh();
+    }
+    if (window.DebateHub && typeof window.DebateHub.refreshHeader === "function") {
+      window.DebateHub.refreshHeader();
     }
 
     applyRoute(window.location.hash || "home", false);

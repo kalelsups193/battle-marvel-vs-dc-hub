@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=18">
+  <link rel="stylesheet" href="css/styles.css?v=20">
 </head>
 <body>
   <!-- Persistent Top Navigation Bar -->
@@ -43,13 +43,16 @@
         </ul>
       </nav>
 
-      <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="nav-links">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
-          <line x1="3" y1="6" x2="21" y2="6"></line>
-          <line x1="3" y1="12" x2="21" y2="12"></line>
-          <line x1="3" y1="18" x2="21" y2="18"></line>
-        </svg>
-      </button>
+      <div class="header-right-actions">
+        <div id="global-auth-slot" class="nav-auth-slot" aria-live="polite"></div>
+        <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="nav-links">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -140,7 +143,7 @@
             <a href="#polls" class="hub-card hub-card--marvel" data-route="polls">
               <span class="hub-card-kicker">Community</span>
               <h3>Live Battle Polls</h3>
-              <p>Vote in 13 dream matchups with animated results saved in your browser.</p>
+              <p>Vote in 13 dream matchups synced live across all devices with Cloud Firestore.</p>
               <span class="hub-card-meta" id="hub-polls-count">13 active polls →</span>
             </a>
 
@@ -472,7 +475,7 @@
             <div>
               <span class="section-kicker">Community Verdict</span>
               <h1 class="section-title" id="polls-heading">Live Battle Polls</h1>
-              <p class="section-subtitle">Cast one-click votes on iconic dream matchups. Results animate instantaneously and your votes persist locally across refreshes with a Change Vote option.</p>
+              <p class="section-subtitle">View real-time results for iconic dream matchups. Sign in with Google to cast your vote (1 vote per user per poll, synced live across all devices with a Change Vote option).</p>
             </div>
             <div class="polls-summary-pill">
               <span class="live-dot" aria-hidden="true"></span>
@@ -480,6 +483,7 @@
             </div>
           </div>
 
+          <div id="polls-auth-banner" class="polls-auth-banner-slot"></div>
           <div class="polls-grid" id="polls-grid"></div>
         </div>
       </section>
@@ -786,6 +790,38 @@
     </button>
   </div>
 
+  <!-- Google Sign-In Required Modal (for Live Battle Polls & Compare Voting) -->
+  <div class="modal-backdrop" id="poll-signin-modal" role="dialog" aria-modal="true" aria-labelledby="poll-signin-modal-title" aria-hidden="true">
+    <div class="modal-dialog modal-dialog--narrow poll-signin-dialog">
+      <button type="button" class="modal-close" id="poll-signin-modal-close" aria-label="Close sign-in prompt">&times;</button>
+      <div class="poll-signin-modal-body">
+        <div class="poll-signin-modal-icon" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+        </div>
+        <span class="section-kicker">Live Battle Polls</span>
+        <h3 id="poll-signin-modal-title">Please sign in with Google to vote</h3>
+        <p class="poll-signin-modal-text">
+          Sign in with your Google account to cast your vote and keep Live Battle Poll counts accurate and synced in real time across every device. One vote per user per poll — you can change your vote anytime.
+        </p>
+        <div class="poll-signin-modal-actions">
+          <button type="button" class="fb-google-btn" id="poll-signin-modal-btn" data-fb-signin-trigger="1">
+            <svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#EA4335" d="M12 10.2v3.9h5.5c-.24 1.25-.95 2.31-2.02 3.02l3.27 2.54c1.91-1.76 3.01-4.35 3.01-7.43 0-.72-.06-1.41-.19-2.08H12z"/>
+              <path fill="#4285F4" d="M12 22c2.7 0 4.96-.9 6.62-2.44l-3.27-2.54c-.9.6-2.06.96-3.35.96-2.58 0-4.77-1.74-5.55-4.08H3.07v2.62C4.72 19.8 8.09 22 12 22z"/>
+              <path fill="#FBBC05" d="M6.45 13.9A5.99 5.99 0 0 1 6.13 12c0-.66.11-1.3.32-1.9V7.48H3.07A9.99 9.99 0 0 0 2 12c0 1.61.39 3.14 1.07 4.52l3.38-2.62z"/>
+              <path fill="#34A853" d="M12 6.02c1.47 0 2.79.51 3.83 1.5l2.87-2.87C16.95 2.99 14.7 2 12 2 8.09 2 4.72 4.2 3.07 7.48l3.38 2.62c.78-2.34 2.97-4.08 5.55-4.08z"/>
+            </svg>
+            <span>Sign in with Google</span>
+          </button>
+          <button type="button" class="btn btn-secondary btn-sm" id="poll-signin-modal-cancel">Maybe later</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notifications -->
   <div class="toast-container" id="toast-container" aria-live="polite"></div>
 
@@ -804,8 +840,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="js/debates.js?v=11"></script>
-  <script src="js/app.js?v=16"></script>
+  <script src="js/debates.js?v=13"></script>
+  <script src="js/app.js?v=18"></script>
   <script src="js/news-hub.js?v=1"></script>
   <script src="js/intro-stunts.js?v=1"></script>
 </body>

@@ -7848,3 +7848,409 @@ main#app-views {
   }
 }
 
+/* ==========================================================================
+   GLOBAL NAVBAR GOOGLE SIGN-IN & PROFILE DROPDOWN + LIVE POLLS AUTH UI
+   ========================================================================== */
+.nav-inner {
+  gap: 12px;
+}
+
+.nav-links {
+  gap: 2px;
+}
+
+.nav-link {
+  padding: 7px 10px;
+  font-size: 13px;
+}
+
+.header-right-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.nav-auth-slot {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.nav-google-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #161820;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35), 0 0 12px rgba(4, 118, 242, 0.16);
+  transition: transform 0.16s ease, box-shadow 0.18s ease, background 0.16s ease;
+  cursor: pointer;
+}
+
+.nav-google-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: #f4f7ff;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45), 0 0 18px rgba(4, 118, 242, 0.32);
+}
+
+.nav-google-btn:disabled {
+  opacity: 0.72;
+  cursor: wait;
+}
+
+.nav-google-label-short {
+  display: none;
+}
+
+.nav-auth-profile {
+  position: relative;
+}
+
+.nav-auth-user-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 10px 3px 4px;
+  border-radius: 999px;
+  background: rgba(20, 24, 38, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease;
+}
+
+.nav-auth-user-btn:hover,
+.nav-auth-user-btn.is-open {
+  border-color: rgba(4, 118, 242, 0.58);
+  background: rgba(26, 31, 48, 0.98);
+}
+
+.nav-auth-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(245, 184, 65, 0.65);
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nav-auth-first-name {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.nav-auth-chevron {
+  opacity: 0.72;
+  transition: transform 0.18s ease;
+}
+
+.nav-auth-user-btn.is-open .nav-auth-chevron {
+  transform: rotate(180deg);
+}
+
+.nav-auth-dropdown {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 228px;
+  padding: 10px;
+  border-radius: 14px;
+  background: rgba(13, 16, 26, 0.98);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  z-index: 1200;
+}
+
+.nav-auth-dropdown.is-open {
+  display: block;
+}
+
+.nav-auth-dropdown-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 6px 8px;
+}
+
+.nav-auth-dropdown-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.nav-auth-dropdown-meta strong {
+  font-size: 13px;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-auth-dropdown-meta span {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-auth-dropdown-divider {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+  margin: 4px 0 8px;
+}
+
+.nav-auth-signout-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: rgba(230, 36, 41, 0.1);
+  border: 1px solid rgba(230, 36, 41, 0.28);
+  color: #ff9da0;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.nav-auth-signout-btn:hover {
+  background: rgba(230, 36, 41, 0.22);
+  border-color: rgba(230, 36, 41, 0.55);
+  color: #fff;
+}
+
+/* Collapse desktop links slightly earlier to give Sign in with Google breathing room */
+@media (max-width: 1180px) {
+  .nav-link {
+    padding: 6px 8px;
+    font-size: 12.2px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .nav-links {
+    display: none;
+    position: absolute;
+    top: 72px;
+    left: 0;
+    right: 0;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding: 14px 18px 20px;
+    background: rgba(10, 12, 18, 0.98);
+    border-bottom: 1px solid var(--border-strong);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.7);
+  }
+  .nav-links.open {
+    display: flex;
+  }
+  .nav-toggle {
+    display: inline-flex;
+  }
+}
+
+@media (max-width: 560px) {
+  .nav-google-label-full {
+    display: none;
+  }
+  .nav-google-label-short {
+    display: inline;
+  }
+  .nav-google-btn {
+    padding: 7px 10px;
+    gap: 6px;
+    font-size: 12px;
+  }
+  .nav-auth-first-name {
+    display: none;
+  }
+  .nav-auth-user-btn {
+    padding: 2px 6px 2px 2px;
+    gap: 4px;
+  }
+}
+
+/* Live Battle Polls Firestore Auth Banner & Badges */
+.polls-auth-banner-slot {
+  margin-bottom: 20px;
+}
+
+.poll-signin-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 14px 18px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(230, 36, 41, 0.1), rgba(14, 18, 30, 0.92) 50%, rgba(4, 118, 242, 0.12));
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.poll-signin-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.poll-signin-copy strong {
+  font-size: 14px;
+  color: #fff;
+}
+
+.poll-signin-copy span {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.poll-signedin-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(34, 197, 94, 0.1);
+  border: 1px solid rgba(34, 197, 94, 0.34);
+  font-size: 12.5px;
+  color: #bbf7d0;
+}
+
+.poll-error-banner {
+  margin: 0;
+}
+
+.poll-voted-badge {
+  white-space: normal;
+  text-align: center;
+  line-height: 1.25;
+  padding: 5px 10px;
+  font-size: 11px;
+  max-width: 190px;
+}
+
+.arena-vote-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.arena-vote-head h5 {
+  margin: 0;
+}
+
+.arena-vote-signin-note {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #93c5fd;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(4, 118, 242, 0.14);
+  border: 1px solid rgba(4, 118, 242, 0.35);
+}
+
+.poll-fighter-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.78;
+}
+
+.poll-fighter-btn.selected:disabled {
+  opacity: 1;
+}
+
+.arena-vote-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.85;
+}
+
+/* Google Sign-In Prompt Modal (Live Battle Polls & Compare Arena) */
+.poll-signin-dialog {
+  max-width: 440px;
+}
+
+.poll-signin-modal-body {
+  padding: 34px 28px 28px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.poll-signin-modal-icon {
+  width: 58px;
+  height: 58px;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fde68a;
+  background: linear-gradient(135deg, rgba(230, 36, 41, 0.24), rgba(4, 118, 242, 0.24));
+  border: 1px solid rgba(245, 184, 65, 0.45);
+  box-shadow: 0 0 28px rgba(4, 118, 242, 0.24);
+  margin-bottom: 4px;
+}
+
+.poll-signin-modal-body h3 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.poll-signin-modal-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.poll-signin-modal-actions {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+.poll-signin-modal-actions .fb-google-btn {
+  width: 100%;
+  max-width: 280px;
+  justify-content: center;
+  padding: 11px 18px;
+  font-size: 14px;
+}
+
+
+
