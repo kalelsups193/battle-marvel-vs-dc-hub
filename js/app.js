@@ -293,7 +293,7 @@
     setTxt("hub-villains-count", `${villainCount} fighters →`);
     setTxt("hub-weapons-count", `${WEAPONS.length} relics →`);
     setTxt("hub-polls-count", `${POLLS.length} active polls →`);
-    setTxt("hub-comments-count", "Sign In & Debate →");
+    setTxt("hub-comments-count", "Enter Arena →");
   }
 
   /* -------------------- Multi-Filter Engine (OR in group / AND across) -------------------- */
@@ -1602,6 +1602,9 @@
     }
     openModal("detail-modal");
     document.getElementById("detail-modal-dialog").scrollTop = 0;
+    if (window.IntroStunts && typeof window.IntroStunts.showCameo === "function") {
+      window.IntroStunts.showCameo(c);
+    }
   }
 
   /* -------------------- Searchable Picker Modal -------------------- */
@@ -1656,6 +1659,12 @@
     const modal = document.getElementById(id);
     modal.classList.remove("open");
     modal.setAttribute("aria-hidden", "true");
+    if (id === "detail-modal" && window.IntroStunts && typeof window.IntroStunts.clearCameo === "function") {
+      window.IntroStunts.clearCameo();
+    }
+    if ((id === "detail-modal" || id === "weapon-modal") && window.DebateHub && typeof window.DebateHub.unmountProfileComments === "function") {
+      window.DebateHub.unmountProfileComments();
+    }
     if (!document.querySelector(".modal-backdrop.open")) {
       document.body.classList.remove("modal-open");
     }

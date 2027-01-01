@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=12">
+  <link rel="stylesheet" href="css/styles.css?v=18">
 </head>
 <body>
   <!-- Persistent Top Navigation Bar -->
@@ -159,10 +159,10 @@
             </a>
 
             <a href="#debates" class="hub-card hub-card--comments" data-route="debates">
-              <span class="hub-card-kicker">Google Sign-In · Live Sync</span>
-              <h3>Community Debates</h3>
-              <p>Read every take across any device. Sign in with Google to post, reply, or upvote in real time.</p>
-              <span class="hub-card-meta" id="hub-comments-count">Sign In &amp; Debate →</span>
+              <span class="hub-card-kicker">Debate Forum</span>
+              <h3>Debate Arena</h3>
+              <p>Pick Team A, Team B, or Neutral in structured battle threads—comments live on each fighter &amp; weapon profile.</p>
+              <span class="hub-card-meta" id="hub-comments-count">Enter Arena →</span>
             </a>
           </div>
 
@@ -604,13 +604,13 @@
         <div class="container">
           <div class="section-head">
             <div>
-              <span class="section-kicker">Community Battles</span>
-              <h1 class="section-title" id="debates-heading">Community Comments &amp; Debates</h1>
-              <p class="section-subtitle">Anyone can read live debates synced in real time with Cloud Firestore. Sign in with Google to post comments, start debates, reply, or upvote.</p>
+              <span class="section-kicker">Dedicated Debate Forum</span>
+              <h1 class="section-title" id="debates-heading">Debate Arena</h1>
+              <p class="section-subtitle">Structured comic-fan debate threads with Team A, Team B, and Neutral stances—completely separate from per-profile comments on Characters &amp; Weapons.</p>
             </div>
             <div class="polls-summary-pill">
               <span class="live-dot" aria-hidden="true"></span>
-              <span id="debates-count-pill">Live Firestore · Auth Locked</span>
+              <span id="debates-count-pill">0 debates · 0 arguments</span>
             </div>
           </div>
 
@@ -771,6 +771,21 @@
     </div>
   </div>
 
+  <!-- Discreet Intro Animation Controls (Replay + Enable/Disable Toggle) -->
+  <div class="intro-controls" role="group" aria-label="Opening intro animation controls">
+    <button type="button" class="intro-ctrl-btn" id="btn-replay-intro" aria-label="Replay superhero intro" title="Replay superhero intro">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+        <path d="M3 3v5h5"></path>
+      </svg>
+      <span>Replay</span>
+    </button>
+    <button type="button" class="intro-ctrl-btn intro-ctrl-toggle" id="btn-toggle-intro" aria-pressed="false" aria-label="Disable opening intro animation" title="Disable opening intro on reload">
+      <span class="intro-toggle-dot" aria-hidden="true"></span>
+      <span class="intro-toggle-label">Intro On</span>
+    </button>
+  </div>
+
   <!-- Toast Notifications -->
   <div class="toast-container" id="toast-container" aria-live="polite"></div>
 
@@ -789,8 +804,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="js/debates.js?v=9"></script>
-  <script src="js/app.js?v=10"></script>
+  <script src="js/debates.js?v=11"></script>
+  <script src="js/app.js?v=16"></script>
   <script src="js/news-hub.js?v=1"></script>
+  <script src="js/intro-stunts.js?v=1"></script>
 </body>
 </html>
