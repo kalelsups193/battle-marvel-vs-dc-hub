@@ -118,6 +118,11 @@
     pickerSearch: "",
     editingVoteIds: {},
     votingBusyIds: {},
+    lbUniverse: "All",
+    lbSearch: "",
+    lbShowAll: false,
+    lbBusyIds: {},
+    lbPrevRanks: {},
     comments: loadJson(STORAGE_KEY_COMMENTS, SEED_COMMENTS),
     likedComments: loadJson(STORAGE_KEY_LIKED_COMMENTS, {}),
     commentSort: "newest"
@@ -351,10 +356,20 @@
     }
   }
 
+  function getLeaderboardEntry(char) {
+    const doc = (window.DebateHub && typeof window.DebateHub.getLeaderboardData === "function")
+      ? window.DebateHub.getLeaderboardData(char.id)
+      : null;
+    const user = getAuthUser();
+    const votes = doc && typeof doc.votes === "number" ? Math.max(0, Math.floor(doc.votes)) : 0;
+    const hasVoted = Boolean(user && doc && doc.voters && doc.voters[user.uid] === true);
+    return { char, votes, hasVoted, synced: Boolean(doc) };
+  }
+
   function getTotalCommunityVotes() {
     let sum = 0;
-    POLLS.forEach((p) => {
-      sum += getPollCounts(p).total;
+    CHARACTERS.forEach((c) => {
+      sum += getLeaderboardEntry(c).votes;
     });
     return sum;
   }
@@ -380,7 +395,7 @@
     setTxt("hub-heroes-count", `${heroCount} fighters →`);
     setTxt("hub-villains-count", `${villainCount} fighters →`);
     setTxt("hub-weapons-count", `${WEAPONS.length} relics →`);
-    setTxt("hub-polls-count", `${POLLS.length} active polls →`);
+    setTxt("hub-polls-count", "Live Top 10 →");
     setTxt("hub-comments-count", "Enter Arena →");
   }
 
@@ -847,12 +862,183 @@
   }
 
   /* -------------------- Live Battle Polls (Cloud Firestore) -------------------- */
-  function renderPolls() {
-    const grid = document.getElementById("polls-grid");
-    const bannerEl = document.getElementById("polls-auth-banner");
+  function prefersReducedMotionPoll() {
+    try {
+      return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    } catch {
+      return false;
+    }
+  }
+
+  function getSortedGlobalLeaderboard() {
+    const entries = CHARACTERS.map((c) => getLeaderboardEntry(c));
+    entries.sort((a, b) => (b.votes - a.votes) || a.char.name.localeCompare(b.char.name));
+
+    let rank = 0;
+    const leaderVotes = entries.length ? Math.max(1, entries[0].votes) : 1;
+    const totalVotes = entries.reduce((sum, e) => sum + e.votes, 0);
+
+    return {
+      leaderVotes,
+      totalVotes,
+      items: entries.map((e, idx) => {
+        if (idx === 0 || e.votes !== entries[idx - 1].votes) {
+          rank = idx + 1;
+        }
+        return {
+          ...e,
+          rank,
+          position: idx + 1,
+          sharePct: totalVotes > 0 ? Math.round((e.votes / leaderVotes) * 100) : 0
+        };
+      })
+    };
+  }
+
+  async function handleLeaderboardVote(charId) {
+    const char = getChar(charId);
+    if (!char) return;
+
     const user = getAuthUser();
-    const pollsError = (window.DebateHub && typeof window.DebateHub.getPollsError === "function")
-      ? window.DebateHub.getPollsError()
+    if (!user) {
+      openPollSignInModal();
+      return;
+    }
+    if (state.lbBusyIds[charId]) return;
+    state.lbBusyIds[charId] = true;
+    renderPolls();
+
+    try {
+      const res = await window.DebateHub.castLeaderboardVote({
+        charId: char.id,
+        name: char.name,
+        universe: char.universe
+      });
+      if (res && res.ok) {
+        showToast(
+          res.action === "voted"
+            ? `Vote added for ${char.name}! (${formatNumber(res.votes)} total)`
+            : `Vote removed from ${char.name}. (${formatNumber(res.votes)} total)`
+        );
+      }
+    } finally {
+      delete state.lbBusyIds[charId];
+      renderHeroStats();
+      renderPolls();
+    }
+  }
+
+  function renderLeaderboardTierBadge(char) {
+    const tier = getEffectiveTier(char, "base");
+    const cls = tierPillClass(tier);
+    const shortLabel = isCosmicOuterversal(char, "base")
+      ? "✦ Cosmic / Outerversal"
+      : tier;
+    return `<span class="badge lb-tier-badge ${cls}">${escapeHtml(shortLabel)}</span>`;
+  }
+
+  function renderPodiumCardHtml(item, slotPos, user) {
+    const c = item.char;
+    const uniCls = universeClass(c.universe);
+    const tierCls = slotPos === 1 ? "is-gold" : slotPos === 2 ? "is-silver" : "is-bronze";
+    const crownHtml = slotPos === 1 ? `<span class="lb-crown" aria-hidden="true">👑</span>` : "";
+    const isBusy = Boolean(state.lbBusyIds[c.id]);
+    const voteLbl = isBusy ? "Saving…" : item.hasVoted ? "Voted ✓" : "Vote";
+    const voteWord = item.votes === 1 ? "vote" : "votes";
+
+    return `
+      <article class="lb-podium-card ${tierCls} ${uniCls}" data-char-id="${escapeHtml(c.id)}">
+        <div class="lb-podium-rank-badge ${tierCls}">
+          ${crownHtml}<span>#${item.rank}</span>
+        </div>
+        <button type="button" class="lb-podium-portrait-btn" data-action="open-detail" data-id="${escapeHtml(c.id)}" aria-label="View ${escapeHtml(c.name)} profile">
+          <img class="lb-podium-portrait" src="${escapeHtml(c.imageUrl)}" alt="${escapeHtml(c.name)}" data-char-id="${escapeHtml(c.id)}">
+        </button>
+        <div class="lb-podium-info">
+          <button type="button" class="lb-podium-name-btn" data-action="open-detail" data-id="${escapeHtml(c.id)}">${escapeHtml(c.name)}</button>
+          <div class="lb-badges-row is-centered">
+            <span class="badge ${universeBadgeClass(c.universe)} lb-uni-badge">${escapeHtml(c.universe)}</span>
+            ${renderLeaderboardTierBadge(c)}
+          </div>
+        </div>
+        <div class="lb-podium-votes">
+          <strong>${formatNumber(item.votes)}</strong>
+          <span>${voteWord}</span>
+        </div>
+        <button type="button"
+          class="lb-vote-btn ${uniCls} ${item.hasVoted ? "is-voted" : ""}"
+          data-action="lb-vote" data-id="${escapeHtml(c.id)}"
+          ${isBusy ? "disabled" : ""}
+          aria-pressed="${item.hasVoted ? "true" : "false"}"
+          title="${user ? (item.hasVoted ? "Click to remove your vote" : "Cast your vote") : "Sign in with Google to vote"}">
+          ${voteLbl}
+        </button>
+      </article>`;
+  }
+
+  function createLeaderboardRowEl(item, user) {
+    const c = item.char;
+    const uniCls = universeClass(c.universe);
+    const rankCls = item.rank === 1 ? "is-gold" : item.rank === 2 ? "is-silver" : item.rank === 3 ? "is-bronze" : "";
+    const isBusy = Boolean(state.lbBusyIds[c.id]);
+    const voteWord = item.votes === 1 ? "vote" : "votes";
+
+    const row = document.createElement("div");
+    row.className = `lb-row ${uniCls} ${rankCls}`;
+    row.setAttribute("role", "listitem");
+    row.dataset.charId = c.id;
+    row.innerHTML = `
+      <div class="lb-cell-rank">
+        <span class="lb-rank-badge ${rankCls}" data-role="rank">#${item.rank}</span>
+        <span class="lb-delta" data-role="delta" aria-hidden="true"></span>
+      </div>
+      <div class="lb-cell-char">
+        <button type="button" class="lb-char-btn" data-action="open-detail" data-id="${escapeHtml(c.id)}">
+          <img class="lb-thumb" src="${escapeHtml(c.imageUrl)}" alt="${escapeHtml(c.name)}" loading="lazy" data-char-id="${escapeHtml(c.id)}">
+          <span class="lb-char-meta">
+            <span class="lb-char-name">${escapeHtml(c.name)}</span>
+            <span class="lb-badges-row">
+              <span class="badge ${universeBadgeClass(c.universe)} lb-row-uni">${escapeHtml(c.universe)}</span>
+              ${renderLeaderboardTierBadge(c)}
+            </span>
+          </span>
+        </button>
+      </div>
+      <div class="lb-cell-votes">
+        <strong data-role="votes">${formatNumber(item.votes)}</strong>
+        <span data-role="vote-word">${voteWord}</span>
+      </div>
+      <div class="lb-cell-bar">
+        <div class="lb-bar-track" aria-hidden="true">
+          <span class="lb-bar-fill ${uniCls} ${rankCls}" data-role="bar" style="width:${item.sharePct}%;"></span>
+        </div>
+        <span class="lb-bar-pct" data-role="pct">${item.sharePct}%</span>
+      </div>
+      <div class="lb-cell-action">
+        <button type="button"
+          class="lb-vote-btn lb-vote-btn--row ${uniCls} ${item.hasVoted ? "is-voted" : ""}"
+          data-action="lb-vote" data-id="${escapeHtml(c.id)}"
+          data-role="vote-btn"
+          ${isBusy ? "disabled" : ""}
+          aria-pressed="${item.hasVoted ? "true" : "false"}">
+          ${isBusy ? "Saving…" : item.hasVoted ? "Voted ✓" : "Vote"}
+        </button>
+      </div>`;
+    return row;
+  }
+
+  function renderPolls() {
+    const podiumEl = document.getElementById("lb-podium");
+    const rowsEl = document.getElementById("lb-rows");
+    const bannerEl = document.getElementById("polls-auth-banner");
+    const toggleBtn = document.getElementById("lb-toggle-all-btn");
+    const toggleWrap = document.getElementById("lb-toggle-wrap");
+    const summaryEl = document.getElementById("polls-user-summary");
+    if (!podiumEl || !rowsEl) return;
+
+    const user = getAuthUser();
+    const lbError = (window.DebateHub && typeof window.DebateHub.getLeaderboardError === "function")
+      ? window.DebateHub.getLeaderboardError()
       : "";
     const authReady = (window.DebateHub && typeof window.DebateHub.isAuthReady === "function")
       ? window.DebateHub.isAuthReady()
@@ -861,24 +1047,26 @@
       ? window.DebateHub.isFirebaseConfigured()
       : true;
 
-    const votedCount = POLLS.filter((p) => Boolean(getPollCounts(p).myVote)).length;
-    const summaryEl = document.getElementById("polls-user-summary");
+    const { items, totalVotes } = getSortedGlobalLeaderboard();
+    const userVotedCount = items.filter((it) => it.hasVoted).length;
+
     if (summaryEl) {
       summaryEl.textContent = user
-        ? `${votedCount} / ${POLLS.length} voted by you`
-        : `Sign in to vote · ${POLLS.length} live polls`;
+        ? `${formatNumber(totalVotes)} total votes · ${userVotedCount} voted by you`
+        : `${formatNumber(totalVotes)} total votes · ${CHARACTERS.length} fighters`;
     }
 
     if (bannerEl) {
-      if (pollsError) {
-        bannerEl.innerHTML = `<div class="fb-error-state poll-error-banner" role="alert">${escapeHtml(pollsError)}</div>`;
-      } else if (!user) {
+      const errorHtml = lbError
+        ? `<div class="fb-error-state lb-firestore-note" role="alert">${escapeHtml(lbError)}</div>`
+        : "";
+      if (!user) {
         const loading = isConfigured && !authReady;
         bannerEl.innerHTML = `
           <div class="poll-signin-banner">
             <div class="poll-signin-copy">
-              <strong>Sign in with Google to vote in Live Polls</strong>
-              <span>Everyone can view live results. One vote per user per poll — synced across all devices.</span>
+              <strong>Sign in with Google to vote on the Global Leaderboard</strong>
+              <span>100% real Firestore votes only — zero dummy counts. Rankings auto-sort live across all devices.</span>
             </div>
             <button type="button" class="fb-google-btn fb-google-btn--compact" data-fb-signin-trigger="1" ${loading ? "disabled" : ""}>
               <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
@@ -889,106 +1077,233 @@
               </svg>
               <span>${loading ? "Loading Auth..." : "Sign in with Google"}</span>
             </button>
-          </div>`;
+          </div>
+          ${errorHtml}`;
       } else {
         const first = String(user.displayName || user.email || "Fan").split(/[\s@]+/)[0];
         bannerEl.innerHTML = `
           <div class="poll-signedin-bar">
             <span class="live-dot" aria-hidden="true"></span>
-            <span>Signed in as <strong>${escapeHtml(first)}</strong> · 1 vote per poll synced live via Cloud Firestore.</span>
-          </div>`;
+            <span>Signed in as <strong>${escapeHtml(first)}</strong> · Click <strong>Vote</strong> on any character (click again to undo). Real Firestore votes only!</span>
+          </div>
+          ${errorHtml}`;
       }
     }
 
-    if (!grid) return;
+    // 1. Render Top 3 Podium (always reflects true Global Top 3!)
+    const top3 = items.slice(0, 3);
+    if (top3.length >= 3) {
+      // Visual Olympic podium order on desktop via CSS order: #2 left, #1 center, #3 right
+      podiumEl.innerHTML = `
+        ${renderPodiumCardHtml(top3[1], 2, user)}
+        ${renderPodiumCardHtml(top3[0], 1, user)}
+        ${renderPodiumCardHtml(top3[2], 3, user)}
+      `;
+      bindAllFallbackImages(podiumEl);
+    }
 
-    grid.innerHTML = POLLS.map((poll) => {
-      const left = getChar(poll.leftId);
-      const right = getChar(poll.rightId);
-      const counts = getPollCounts(poll);
-      const hasVoted = Boolean(counts.myVote);
-      const isEditing = Boolean(state.editingVoteIds[poll.id]);
-      const isBusy = Boolean(state.votingBusyIds[poll.id]);
-      const votedLabel = counts.myVote === "left" ? poll.leftLabel : counts.myVote === "right" ? poll.rightLabel : "";
+    // 2. Filter & slice rows for Ranked Table (#1–#10 default, or All / Search)
+    const q = state.lbSearch.trim().toLowerCase();
+    const filtered = items.filter((it) => {
+      if (state.lbUniverse !== "All" && it.char.universe !== state.lbUniverse) return false;
+      if (!q) return true;
+      return `${it.char.name} ${it.char.alias} ${it.char.universe} ${it.char.alignment}`.toLowerCase().includes(q);
+    });
 
-      const leftDisabled = Boolean(isBusy || (user && hasVoted && (!isEditing || counts.myVote === "left")));
-      const rightDisabled = Boolean(isBusy || (user && hasVoted && (!isEditing || counts.myVote === "right")));
+    const visibleItems = (state.lbShowAll || q) ? filtered : filtered.slice(0, 10);
 
-      return `
-      <article class="poll-card" data-poll-id="${escapeHtml(poll.id)}">
-        <div class="poll-card-head">
-          <div>
-            <span class="poll-tag">${escapeHtml(poll.tag)}</span>
-            <h3 class="poll-title">${escapeHtml(poll.title)}</h3>
-            <p class="poll-sub">${escapeHtml(poll.subtitle)}</p>
-          </div>
-          ${hasVoted ? `<span class="badge badge-tier poll-voted-badge">You voted for ${escapeHtml(votedLabel)}</span>` : ""}
-        </div>
+    // Toggle button state
+    if (toggleWrap && toggleBtn) {
+      const canToggle = !q && filtered.length > 10;
+      toggleWrap.hidden = !canToggle;
+      if (canToggle) {
+        toggleBtn.setAttribute("aria-expanded", state.lbShowAll ? "true" : "false");
+        toggleBtn.textContent = state.lbShowAll
+          ? "Show Top 10 Only ↑"
+          : `View All ${filtered.length} Characters ↓`;
+      }
+    }
 
-        <div class="poll-arena">
-          <button type="button"
-            class="poll-fighter-btn ${universeClass(left.universe)} ${counts.myVote === "left" ? "selected" : ""}"
-            data-action="poll-vote" data-poll-id="${escapeHtml(poll.id)}" data-side="left"
-            ${leftDisabled ? "disabled" : ""}>
-            <img class="poll-portrait" src="${escapeHtml(poll.leftImageUrl || (poll.usePeakForm && left.strongestForm && left.strongestForm.imageUrl) || left.imageUrl)}" alt="${escapeHtml(poll.leftLabel)}" loading="lazy" data-char-id="${escapeHtml(left.id)}">
-            <span class="poll-fighter-name">${escapeHtml(poll.leftLabel)}</span>
-            <span class="poll-fighter-vote-lbl">${
-              isBusy ? "Saving…"
-              : counts.myVote === "left" ? "Your Vote ★"
-              : user ? (isEditing ? "Switch Here" : "Click to Vote")
-              : "Sign in to Vote"
-            }</span>
-          </button>
+    // 3. In-place FLIP update + green/red rank-change flash!
+    const reduceMotion = prefersReducedMotionPoll();
+    const existingRows = Array.from(rowsEl.querySelectorAll(".lb-row"));
+    const firstTops = {};
+    const existingById = {};
+    existingRows.forEach((el) => {
+      existingById[el.dataset.charId] = el;
+      firstTops[el.dataset.charId] = el.getBoundingClientRect().top;
+    });
 
-          <div class="poll-vs" aria-hidden="true">VS</div>
+    const prevOrder = existingRows.map((el) => el.dataset.charId).join(",");
+    const nextOrder = visibleItems.map((it) => it.char.id).join(",");
 
-          <button type="button"
-            class="poll-fighter-btn ${universeClass(right.universe)} ${counts.myVote === "right" ? "selected" : ""}"
-            data-action="poll-vote" data-poll-id="${escapeHtml(poll.id)}" data-side="right"
-            ${rightDisabled ? "disabled" : ""}>
-            <img class="poll-portrait" src="${escapeHtml(poll.rightImageUrl || (poll.usePeakForm && right.strongestForm && right.strongestForm.imageUrl) || right.imageUrl)}" alt="${escapeHtml(poll.rightLabel)}" data-char-id="${escapeHtml(right.id)}">
-            <span class="poll-fighter-name">${escapeHtml(poll.rightLabel)}</span>
-            <span class="poll-fighter-vote-lbl">${
-              isBusy ? "Saving…"
-              : counts.myVote === "right" ? "Your Vote ★"
-              : user ? (isEditing ? "Switch Here" : "Click to Vote")
-              : "Sign in to Vote"
-            }</span>
-          </button>
-        </div>
+    if (!visibleItems.length) {
+      rowsEl.innerHTML = `<div class="lb-empty">No characters match "${escapeHtml(state.lbSearch)}". Try clearing your search.</div>`;
+    } else {
+      const hasPrevRanks = Object.keys(state.lbPrevRanks).length > 0;
+      const keepIds = new Set(visibleItems.map((it) => it.char.id));
 
-        <div class="poll-bar-wrap">
-          <div class="poll-bar-labels">
-            <span style="color:${left.universe === "Marvel" ? "var(--marvel-bright)" : "var(--dc-bright)"};">${counts.leftPct}% (${formatNumber(counts.left)})</span>
-            <span style="color:${right.universe === "Marvel" ? "var(--marvel-bright)" : "var(--dc-bright)"};">${counts.rightPct}% (${formatNumber(counts.right)})</span>
-          </div>
-          <div class="poll-bar-track">
-            <div class="poll-bar-fill ${universeClass(left.universe)}" style="width:${counts.leftPct}%;"></div>
-            <div class="poll-bar-fill ${universeClass(right.universe)}" style="width:${counts.rightPct}%;"></div>
-          </div>
-        </div>
+      // Remove empty state node if present
+      const emptyNode = rowsEl.querySelector(".lb-empty");
+      if (emptyNode) emptyNode.remove();
 
-        <div class="poll-footer">
-          <span><strong>${formatNumber(counts.total)}</strong> total votes · live Firestore${counts.realTotal ? ` (+${counts.realTotal} verified)` : ""}</span>
-          <div class="poll-footer-actions">
-            ${
-              user && hasVoted
-                ? `<button type="button" class="poll-link-btn" data-action="poll-change" data-poll-id="${escapeHtml(poll.id)}">${
-                    isEditing ? "Cancel" : "Change Vote"
-                  }</button>`
-                : ""
+      // Remove rows no longer visible
+      existingRows.forEach((el) => {
+        if (!keepIds.has(el.dataset.charId)) el.remove();
+      });
+
+      const createdImgs = [];
+      visibleItems.forEach((item) => {
+        const id = item.char.id;
+        let row = existingById[id];
+        const prevPos = state.lbPrevRanks[id];
+        const movedUp = hasPrevRanks && typeof prevPos === "number" && item.position < prevPos;
+        const movedDown = hasPrevRanks && typeof prevPos === "number" && item.position > prevPos;
+
+        if (!row) {
+          row = createLeaderboardRowEl(item, user);
+          rowsEl.appendChild(row);
+          const img = row.querySelector("img");
+          if (img) createdImgs.push({ img, char: item.char });
+        } else {
+          const uniCls = universeClass(item.char.universe);
+          const rankCls = item.rank === 1 ? "is-gold" : item.rank === 2 ? "is-silver" : item.rank === 3 ? "is-bronze" : "";
+          const isBusy = Boolean(state.lbBusyIds[id]);
+          const voteWord = item.votes === 1 ? "vote" : "votes";
+
+          row.classList.remove("is-gold", "is-silver", "is-bronze");
+          if (rankCls) row.classList.add(rankCls);
+
+          const rankEl = row.querySelector("[data-role='rank']");
+          if (rankEl) {
+            rankEl.textContent = `#${item.rank}`;
+            rankEl.className = `lb-rank-badge ${rankCls}`;
+          }
+
+          const votesEl = row.querySelector("[data-role='votes']");
+          if (votesEl) votesEl.textContent = formatNumber(item.votes);
+          const wordEl = row.querySelector("[data-role='vote-word']");
+          if (wordEl) wordEl.textContent = voteWord;
+
+          const barEl = row.querySelector("[data-role='bar']");
+          if (barEl) {
+            barEl.style.width = `${item.sharePct}%`;
+            barEl.className = `lb-bar-fill ${uniCls} ${rankCls}`;
+          }
+
+          const pctEl = row.querySelector("[data-role='pct']");
+          if (pctEl) pctEl.textContent = `${item.sharePct}%`;
+
+          const btnEl = row.querySelector("[data-role='vote-btn']");
+          if (btnEl) {
+            btnEl.disabled = isBusy;
+            btnEl.classList.toggle("is-voted", item.hasVoted);
+            btnEl.setAttribute("aria-pressed", item.hasVoted ? "true" : "false");
+            btnEl.textContent = isBusy ? "Saving…" : item.hasVoted ? "Voted ✓" : "Vote";
+          }
+
+          // Move DOM node into sorted slot
+          rowsEl.appendChild(row);
+        }
+
+        // Trigger green/red rank-change flash & ▲ / ▼ indicator
+        if (movedUp || movedDown) {
+          const deltaEl = row.querySelector("[data-role='delta']");
+          if (deltaEl) {
+            deltaEl.textContent = movedUp ? "▲" : "▼";
+            deltaEl.className = `lb-delta ${movedUp ? "is-up" : "is-down"}`;
+          }
+          if (!reduceMotion) {
+            row.classList.remove("flash-up", "flash-down");
+            void row.offsetWidth;
+            row.classList.add(movedUp ? "flash-up" : "flash-down");
+            if (row._flashTimer) clearTimeout(row._flashTimer);
+            row._flashTimer = setTimeout(() => {
+              row.classList.remove("flash-up", "flash-down");
+              if (deltaEl) deltaEl.textContent = "";
+              row._flashTimer = null;
+            }, 1300);
+          }
+        }
+      });
+
+      if (createdImgs.length) {
+        bindAllFallbackImages(rowsEl);
+      }
+
+      // FLIP slide animation for rows that swapped vertical positions
+      if (!reduceMotion && prevOrder && prevOrder !== nextOrder && rowsEl.offsetParent !== null) {
+        visibleItems.forEach((item) => {
+          const id = item.char.id;
+          const row = existingById[id];
+          if (!row || typeof firstTops[id] !== "number") return;
+          const lastTop = row.getBoundingClientRect().top;
+          const dy = firstTops[id] - lastTop;
+          if (Math.abs(dy) > 1) {
+            if (row._flipTimer) {
+              clearTimeout(row._flipTimer);
+              row._flipTimer = null;
             }
-            <button type="button" class="poll-debate-btn" data-action="poll-debate-toggle" data-poll-id="${escapeHtml(poll.id)}" aria-expanded="false">
-              <span>💬 Debate</span>
-            </button>
-            <button type="button" class="poll-arena-btn" data-action="poll-to-arena" data-left="${escapeHtml(left.id)}" data-right="${escapeHtml(right.id)}" data-mode="${poll.usePeakForm ? "peak" : "base"}">Compare Stats</button>
-          </div>
-        </div>
-        <div class="poll-debate-drawer" id="poll-debate-${escapeHtml(poll.id)}" hidden></div>
-      </article>`;
-    }).join("");
+            row.style.transition = "none";
+            row.style.transform = `translate3d(0, ${dy}px, 0)`;
+            row.classList.add("is-reordering");
+            void row.offsetHeight;
+            requestAnimationFrame(() => {
+              row.style.transition = "transform 0.52s cubic-bezier(0.22, 1, 0.36, 1)";
+              row.style.transform = "translate3d(0, 0, 0)";
+              row._flipTimer = setTimeout(() => {
+                row.classList.remove("is-reordering");
+                row.style.transition = "";
+                row.style.transform = "";
+                row._flipTimer = null;
+              }, 580);
+            });
+          }
+        });
+      }
+    }
 
-    bindAllFallbackImages(grid);
+    // Store global rank snapshot for next update's ▲/▼ delta & green/red flash
+    const nextRanks = {};
+    items.forEach((it) => {
+      nextRanks[it.char.id] = it.position;
+    });
+    state.lbPrevRanks = nextRanks;
+
+    // Update Home hero counter live too
+    const statVotesEl = document.getElementById("stat-total-votes");
+    if (statVotesEl) statVotesEl.textContent = formatNumber(totalVotes);
+  }
+
+  function bindLeaderboardEvents() {
+    const uniGroup = document.getElementById("lb-universe-group");
+    if (uniGroup) {
+      uniGroup.addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-lb-uni]");
+        if (!btn) return;
+        state.lbUniverse = btn.dataset.lbUni;
+        uniGroup.querySelectorAll("[data-lb-uni]").forEach((b) =>
+          b.classList.toggle("active", b === btn)
+        );
+        renderPolls();
+      });
+    }
+
+    const searchInput = document.getElementById("lb-search-input");
+    if (searchInput) {
+      searchInput.addEventListener("input", (e) => {
+        state.lbSearch = e.target.value;
+        renderPolls();
+      });
+    }
+
+    const toggleBtn = document.getElementById("lb-toggle-all-btn");
+    if (toggleBtn) {
+      toggleBtn.addEventListener("click", () => {
+        state.lbShowAll = !state.lbShowAll;
+        renderPolls();
+      });
+    }
   }
 
   /* -------------------- Comparison Arena Searchable Comboboxes -------------------- */
@@ -2272,6 +2587,9 @@
         case "toggle-compare":
           togglePinForCompare(target.dataset.id);
           break;
+        case "lb-vote":
+          handleLeaderboardVote(target.dataset.id);
+          break;
         case "poll-vote":
           castFeaturedVote(target.dataset.pollId, target.dataset.side);
           break;
@@ -3062,11 +3380,14 @@
     bindWeaponEvents();
     bindInspiredEvents();
     bindPollDebateEvents();
+    bindLeaderboardEvents();
 
     window.onBattleHubPollsUpdate = () => {
+      renderArena();
+    };
+    window.onBattleHubLeaderboardUpdate = () => {
       renderHeroStats();
       renderPolls();
-      renderArena();
     };
     window.onBattleHubAuthUpdate = () => {
       renderHeroStats();

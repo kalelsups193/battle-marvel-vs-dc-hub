@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=24">
+  <link rel="stylesheet" href="css/styles.css?v=28">
 </head>
 <body>
   <!-- Persistent Top Navigation Bar -->
@@ -142,9 +142,9 @@
 
             <a href="#polls" class="hub-card hub-card--marvel" data-route="polls">
               <span class="hub-card-kicker">Community</span>
-              <h3>Live Battle Polls</h3>
-              <p>Vote in 13 dream matchups synced live across all devices with Cloud Firestore.</p>
-              <span class="hub-card-meta" id="hub-polls-count">13 active polls →</span>
+              <h3>Live Polls &amp; Leaderboard</h3>
+              <p>Vote for your favorite heroes &amp; villains on a real-time global Top 10 podium synced via Firestore.</p>
+              <span class="hub-card-meta" id="hub-polls-count">Live Top 10 →</span>
             </a>
 
             <a href="#compare" class="hub-card hub-card--clash" data-route="compare">
@@ -467,24 +467,57 @@
       </section>
     </div>
 
-    <!-- ==================== VIEW 5: LIVE POLLS ==================== -->
+    <!-- ==================== VIEW 5: LIVE POLLS (GLOBAL LEADERBOARD) ==================== -->
     <div class="app-view" data-view="polls" id="view-polls" hidden>
       <section class="section" id="polls" aria-labelledby="polls-heading">
         <div class="container">
           <div class="section-head">
             <div>
-              <span class="section-kicker">Community Verdict</span>
-              <h1 class="section-title" id="polls-heading">Live Battle Polls</h1>
-              <p class="section-subtitle">View real-time results for iconic dream matchups. Sign in with Google to cast your vote (1 vote per user per poll, synced live across all devices with a Change Vote option).</p>
+              <span class="section-kicker">Real-Time Community Voting</span>
+              <h1 class="section-title" id="polls-heading">Live Global Leaderboard</h1>
+              <p class="section-subtitle">Vote directly for your favorite Marvel &amp; DC characters. Rankings auto-sort live across all devices as votes roll in via Cloud Firestore — push your favorites into the Top 3 Podium!</p>
             </div>
             <div class="polls-summary-pill">
               <span class="live-dot" aria-hidden="true"></span>
-              <span id="polls-user-summary">0 / 13 voted by you</span>
+              <span id="polls-user-summary">Loading live votes…</span>
             </div>
           </div>
 
           <div id="polls-auth-banner" class="polls-auth-banner-slot"></div>
-          <div class="polls-grid" id="polls-grid"></div>
+
+          <!-- Top 3 Podium Highlight -->
+          <div class="lb-podium" id="lb-podium" aria-label="Top 3 Voted Characters Podium"></div>
+
+          <!-- Leaderboard Controls (Filter & Search) -->
+          <div class="lb-toolbar">
+            <div class="filter-group" id="lb-universe-group" role="group" aria-label="Filter leaderboard by universe">
+              <button type="button" class="filter-pill active" data-lb-uni="All">All</button>
+              <button type="button" class="filter-pill" data-lb-uni="Marvel">Marvel</button>
+              <button type="button" class="filter-pill" data-lb-uni="DC">DC</button>
+            </div>
+            <div class="search-box lb-search-box">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+              <input type="search" id="lb-search-input" class="search-input" placeholder="Search any character to vote..." aria-label="Search characters on leaderboard">
+            </div>
+          </div>
+
+          <!-- Ranked Top 10 Leaderboard (expands to All Characters) -->
+          <div class="lb-panel">
+            <div class="lb-head-row" aria-hidden="true">
+              <span>Rank</span>
+              <span>Character</span>
+              <span>Live Votes</span>
+              <span>Vote Share</span>
+              <span class="lb-col-action">Action</span>
+            </div>
+            <div class="lb-rows" id="lb-rows" role="list" aria-label="Character voting leaderboard"></div>
+          </div>
+
+          <div class="lb-toggle-wrap" id="lb-toggle-wrap">
+            <button type="button" class="btn btn-secondary lb-toggle-btn" id="lb-toggle-all-btn" aria-expanded="false">
+              View All Characters ↓
+            </button>
+          </div>
         </div>
       </section>
     </div>
@@ -846,9 +879,9 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="js/debates.js?v=13"></script>
+  <script src="js/debates.js?v=15"></script>
   <script src="js/vs-clash.js?v=2"></script>
-  <script src="js/app.js?v=20"></script>
+  <script src="js/app.js?v=23"></script>
   <script src="js/news-hub.js?v=1"></script>
   <script src="js/intro-stunts.js?v=2"></script>
 </body>

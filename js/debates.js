@@ -22,6 +22,7 @@ const firebaseConfig = {
 
 const COLLECTION_NAME = "comments";
 const POLLS_COLLECTION = "polls";
+const LEADERBOARD_COLLECTION = "leaderboard";
 const MAX_TEXT_LEN = 2000;
 const MAX_TITLE_LEN = 120;
 const MAX_SIDE_LEN = 48;
@@ -118,6 +119,7 @@ const MAX_SIDE_LEN = 48;
   let unsubscribeAuth = null;
   let unsubscribeAllComments = null;
   let unsubscribePolls = null;
+  let unsubscribeLeaderboard = null;
   let firebaseInitialized = false;
 
   const state = {
@@ -166,7 +168,12 @@ const MAX_SIDE_LEN = 48;
     pollsError: "",
     pollsData: {}, // { [docId]: { optionA, optionB, votesA, votesB, hasCounts, voters: { [uid]: "A" | "B" } } }
     pollsVoters: {}, // Kept in sync for backwards compatibility
-    pollSeedAttemptedUid: null
+    pollSeedAttemptedUid: null,
+
+    // Real-Time Global Character Voting Leaderboard (`leaderboard` collection)
+    leaderboardLoaded: false,
+    leaderboardError: "",
+    leaderboardData: {} // { [charId]: { characterId, name, universe, votes, voters: { [uid]: true } } }
   };
 
   /* -------------------- Helpers -------------------- */
@@ -607,6 +614,51 @@ const MAX_SIDE_LEN = 48;
             }
           );
       }
+      // 4. Single persistent listener on `leaderboard` collection (Real-Time Global Character Voting)
+      if (!unsubscribeLeaderboard) {
+        unsubscribeLeaderboard = fbDb
+          .collection(LEADERBOARD_COLLECTION)
+          .onSnapshot(
+            (snapshot) => {
+              const map = {};
+              snapshot.docs.forEach((docSnap) => {
+                const d = docSnap.data() || {};
+                const rawVoters = (d.voters && typeof d.voters === "object") ? d.voters : {};
+                const votesNum = (typeof d.votes === "number" && Number.isFinite(d.votes))
+                  ? Math.max(0, Math.floor(d.votes))
+                  : Object.keys(rawVoters).length;
+                map[docSnap.id] = {
+                  characterId: String(d.characterId || docSnap.id),
+                  name: String(d.name || ""),
+                  universe: String(d.universe || ""),
+                  votes: votesNum,
+                  voters: rawVoters
+                };
+              });
+              state.leaderboardData = map;
+              state.leaderboardLoaded = true;
+              state.leaderboardError = "";
+              if (typeof window.onBattleHubLeaderboardUpdate === "function") {
+                try {
+                  window.onBattleHubLeaderboardUpdate();
+                } catch (err) {
+                  console.error("[DebateHub] onBattleHubLeaderboardUpdate error:", err);
+                }
+              }
+            },
+            (err) => {
+              const msg = friendlyFirebaseError(err);
+              console.error("[DebateHub] Firestore leaderboard listener error:", err);
+              state.leaderboardLoaded = false;
+              state.leaderboardError = msg;
+              if (typeof window.onBattleHubLeaderboardUpdate === "function") {
+                try {
+                  window.onBattleHubLeaderboardUpdate();
+                } catch {}
+              }
+            }
+          );
+      }
     } catch (err) {
       const msg = `Could not initialize Firebase: ${friendlyFirebaseError(err)}`;
       console.error("[DebateHub]", msg, err);
@@ -616,10 +668,14 @@ const MAX_SIDE_LEN = 48;
       state.debateError = msg;
       state.commentError = msg;
       state.pollsError = msg;
+      state.leaderboardError = msg;
       renderGlobalAuthHeader();
       renderDebateArena();
       renderProfileComments();
       notifyPollsUpdated();
+      if (typeof window.onBattleHubLeaderboardUpdate === "function") {
+        try { window.onBattleHubLeaderboardUpdate(); } catch {}
+      }
     }
   }
 
@@ -861,6 +917,84 @@ const MAX_SIDE_LEN = 48;
       return { ok: true, prevChoice: txResult ? txResult.prevChoice : null };
     } catch (err) {
       console.error("[DebateHub] poll transaction error:", err);
+      toast(friendlyFirebaseError(err), "error");
+      return { ok: false, reason: "error", error: err };
+    }
+  }
+
+  /* -------------------- Real-Time Global Leaderboard Vote (`runTransaction`) -------------------- */
+  async function castLeaderboardVote(opts) {
+    const cfg = opts || {};
+    if (!state.currentUser) {
+      if (typeof window.openPollSignInModal === "function") {
+        window.openPollSignInModal();
+      } else {
+        toast("Please sign in with Google to vote", "info");
+      }
+      return { ok: false, reason: "unauthenticated" };
+    }
+    if (!fbDb || !state.configured || !isFirebaseSdkLoaded()) {
+      toast("Leaderboard database is not ready yet. Please try again in a moment.", "error");
+      return { ok: false, reason: "not-ready" };
+    }
+
+    const cleanId = String(cfg.charId || "").replace(/[^a-zA-Z0-9_-]/g, "_");
+    if (!cleanId) return { ok: false, reason: "invalid" };
+
+    const uid = state.currentUser.uid;
+    const name = String(cfg.name || cleanId);
+    const universe = cfg.universe === "DC" ? "DC" : "Marvel";
+    const FieldValue = window.firebase.firestore.FieldValue;
+    const docRef = fbDb.collection(LEADERBOARD_COLLECTION).doc(cleanId);
+
+    try {
+      const result = await fbDb.runTransaction(async (tx) => {
+        const snap = await tx.get(docRef);
+        let votes = 0;
+        const nextVoters = {};
+
+        if (snap.exists) {
+          const d = snap.data() || {};
+          const rawVoters = (d.voters && typeof d.voters === "object") ? d.voters : {};
+          Object.keys(rawVoters).forEach((k) => {
+            if (rawVoters[k] === true) nextVoters[k] = true;
+          });
+          votes = (typeof d.votes === "number" && Number.isFinite(d.votes))
+            ? Math.max(0, Math.floor(d.votes))
+            : Object.keys(nextVoters).length;
+        }
+
+        const alreadyVoted = nextVoters[uid] === true;
+        if (alreadyVoted) {
+          delete nextVoters[uid];
+          votes = Math.max(0, votes - 1);
+          tx.set(docRef, {
+            characterId: cleanId,
+            name,
+            universe,
+            votes,
+            voters: nextVoters,
+            updatedAt: FieldValue.serverTimestamp()
+          });
+          return { action: "removed", votes };
+        }
+
+        nextVoters[uid] = true;
+        votes += 1;
+        tx.set(docRef, {
+          characterId: cleanId,
+          name,
+          universe,
+          votes,
+          voters: nextVoters,
+          updatedAt: FieldValue.serverTimestamp()
+        });
+        return { action: "voted", votes };
+      });
+
+      return { ok: true, action: result.action, votes: result.votes };
+    } catch (err) {
+      console.error("[DebateHub] leaderboard vote transaction error:", err);
       toast(friendlyFirebaseError(err), "error");
       return { ok: false, reason: "error", error: err };
     }
@@ -2076,6 +2210,14 @@ const MAX_SIDE_LEN = 48;
       return state.pollsVoters[cleanDocId] || {};
     },
     castPollVote,
+    isLeaderboardLoaded: () => state.leaderboardLoaded,
+    getLeaderboardError: () => state.leaderboardError,
+    getLeaderboardData: (charId) => {
+      const cleanId = String(charId || "").replace(/[^a-zA-Z0-9_-]/g, "_");
+      return state.leaderboardData[cleanId] || null;
+    },
+    getLeaderboardMap: () => state.leaderboardData,
+    castLeaderboardVote,
     getTotals: () => {
       const threads = state.debatesRaw.filter((d) => !d.debateId && !d.parentId).length;
       return { roots: threads, replies: state.debatesRaw.length - threads, total: threads };
