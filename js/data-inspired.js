@@ -230,7 +230,7 @@
       },
       direction: "DC → Marvel",
       relationType: "Direct Inspiration",
-      summary: "The grinning purple-and-green nemesis archetype began with the Joker in 1940, redefining comic villainy through theatrical madness and personal obsession with the hero. Green Goblin carried that torch for Spider-Man with maniacal laughter and psychological warfare—yet diverged by adding super-strength, Goblin Tech, and deeply personal family tragedy as Norman Osborn."
+      summary: "The grinning purple-and-green nemesis archetype began with the Joker in 1940, redefining comic villainy through theatrical madness and personal obsession with the hero. Green Goblin carried that torch for Spider Man with maniacal laughter and psychological warfare—yet diverged by adding super-strength, Goblin Tech, and deeply personal family tragedy as Norman Osborn."
     },
     {
       id: "batman-black-panther",
@@ -296,7 +296,7 @@
       id: "spider-man-blue-beetle",
       original: {
         id: "spider-man",
-        name: "Spider-Man",
+        name: "Spider Man",
         universe: "Marvel",
         firstAppearance: "Amazing Fantasy #15",
         year: 1962
@@ -310,7 +310,7 @@
       },
       direction: "Marvel → DC",
       relationType: "Counterpart",
-      summary: "Marvel's Spider-Man revolutionized teen superheroes by juggling high school, family warmth, wisecracks, and overwhelming responsibility. DC's modern reboot of Blue Beetle with Jaime Reyes openly captured that heartfelt teenage everyman energy—updating it with a snarky, sentient alien Scarab weapon glued permanently to his spine."
+      summary: "Marvel's Spider Man revolutionized teen superheroes by juggling high school, family warmth, wisecracks, and overwhelming responsibility. DC's modern reboot of Blue Beetle with Jaime Reyes openly captured that heartfelt teenage everyman energy—updating it with a snarky, sentient alien Scarab weapon glued permanently to his spine."
     }
   ];
 

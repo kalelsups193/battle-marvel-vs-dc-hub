@@ -84,6 +84,7 @@ window.BATTLE_HUB_DATA = {
       ],
       strongestForm: {
         name: "Cosmic Armor Superman (Thought Robot)",
+        imageUrl: "/images/cosmic-armor-superman.jpg",
         source: "Final Crisis: Superman Beyond #1–2 (2008)",
         powerScale: "High Outerversal / Narrative Guardian",
         description:
@@ -1015,7 +1016,7 @@ window.BATTLE_HUB_DATA = {
       alignment: "Hero",
       tier: "Alpha",
       tagline: "Genius Billionaire Futurist in Armored Perfection",
-      imageUrl: "assets/characters/iron-man.svg",
+      imageUrl: "/images/ironman.jpg",
       theme: {
         primary: "#e62429",
         secondary: "#f5b841",
@@ -1189,13 +1190,13 @@ window.BATTLE_HUB_DATA = {
     },
     {
       id: "spider-man",
-      name: "Spider-Man",
+      name: "Spider Man",
       alias: "Peter Benjamin Parker",
       universe: "Marvel",
       alignment: "Hero",
       tier: "Street",
       tagline: "Friendly Neighborhood Genius With Great Responsibility",
-      imageUrl: "assets/characters/spider-man.svg",
+      imageUrl: "/images/spider-man.jpg",
       theme: {
         primary: "#e62429",
         secondary: "#0476f2",
@@ -1257,11 +1258,11 @@ window.BATTLE_HUB_DATA = {
         }
       ],
       strongestForm: {
-        name: "Cosmic Spider-Man (Captain Universe)",
+        name: "Cosmic Spider Man (Captain Universe)",
         source: "The Amazing Spider-Man #327–329 (1990)",
         powerScale: "Multiversal / Uni-Power Host",
         description:
-          "Bonded with the sentient Uni-Power—the enigmatic energy of the Enigma Force—Peter's spider abilities skyrocketed to cosmic godhood. Capable of faster-than-light flight, matter transmutation, energy blasts, and punching Grey Hulk straight into outer space with effortless ease, Cosmic Spider-Man protected the entire Spider-Verse from the Inheritors.",
+          "Bonded with the sentient Uni-Power—the enigmatic energy of the Enigma Force—Peter's spider abilities skyrocketed to cosmic godhood. Capable of faster-than-light flight, matter transmutation, energy blasts, and punching Grey Hulk straight into outer space with effortless ease, Cosmic Spider Man protected the entire Spider-Verse from the Inheritors.",
         statsBoost: {
           strength: 95,
           speed: 96,
@@ -1831,6 +1832,7 @@ window.BATTLE_HUB_DATA = {
       leftId: "superman",
       rightId: "doctor-doom",
       leftLabel: "Cosmic Armor Superman",
+      leftImageUrl: "/images/cosmic-armor-superman.jpg",
       rightLabel: "God Emperor Doom",
       usePeakForm: true,
       seedVotes: { left: 14820, right: 13290 }
@@ -1964,6 +1966,7 @@ window.BATTLE_HUB_DATA = {
       rightId: "superman",
       leftLabel: "Mandrakk",
       rightLabel: "Cosmic Armor Superman",
+      rightImageUrl: "/images/cosmic-armor-superman.jpg",
       usePeakForm: true,
       seedVotes: { left: 8420, right: 14910 }
     },

@@ -2,5 +2,11 @@
 window.BATTLE_HUB_LOCAL_IMAGES = {
   "batman": "assets/characters/batman.jpg",
   "superman": "/images/superman.jpg",
-  "wonder-woman": "/images/wonder-woman.jpg"
+  "wonder-woman": "/images/wonder-woman.jpg",
+  "spider-man": "/images/spider-man.jpg",
+  "miles-morales": "/images/miles-morales.jpg",
+  "flash-barry": "/images/flash.jpg",
+  "iron-man": "/images/ironman.jpg",
+  "supergirl": "/images/supergirl.jpg",
+  "venom": "/images/venom.jpg"
 };

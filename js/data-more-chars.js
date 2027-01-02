@@ -16,13 +16,13 @@
     /* ===================== NEW MARVEL (8) ===================== */
     {
       id: "miles-morales",
-      name: "Spider-Man (Miles Morales)",
-      alias: "Miles Morales · Ultimate Spider-Man",
+      name: "Spider Man (Miles Morales)",
+      alias: "Miles Morales · Ultimate Spider Man",
       universe: "Marvel",
       alignment: "Hero",
       tier: "Alpha",
-      tagline: "Bio-Electric Prodigy Carrying the Spider-Man Mantle",
-      imageUrl: "assets/characters/miles-morales.svg",
+      tagline: "Bio-Electric Prodigy Carrying the Spider Man Mantle",
+      imageUrl: "/images/miles-morales.jpg",
       theme: { primary: "#e62429", secondary: "#111827", accent: "#38bdf8", bgDark: "#120608", emblem: "spider", monogram: "MM" },
       origin: {
         sourceMedia: "Comics · Ultimate Fallout #4 (2011) & Into/Across the Spider-Verse",
@@ -153,7 +153,7 @@
         statsBoost: { strength: 86, speed: 84, durability: 88, intelligence: 88, energy: 92, combat: 84 }
       },
       feats: [
-        "Saved New York alongside Spider-Man, Miles Morales, and Captain Marvel.",
+        "Saved New York alongside Spider Man, Miles Morales, and Captain Marvel.",
         "Outsmarted The Inventor and defeated Kree warrior Dar-Benn with team synergy.",
         "Led the Champions to defend young heroes worldwide."
       ]
@@ -283,7 +283,7 @@
       },
       stats: { strength: 46, speed: 68, durability: 52, intelligence: 84, energy: 26, combat: 98 },
       powers: [
-        { name: "Photographic Muscle Reflexes", category: "Combat", description: "Perfectly mirrors Captain America, Spider-Man, Black Panther, Hawkeye, and Daredevil instantly.", rating: 99 },
+        { name: "Photographic Muscle Reflexes", category: "Combat", description: "Perfectly mirrors Captain America, Spider Man, Black Panther, Hawkeye, and Daredevil instantly.", rating: 99 },
         { name: "Fast-Forward Double-Speed", category: "Mobility", description: "Watches sped-up combat videos to fight briefly at double human reaction speed.", rating: 88 },
         { name: "Multi-Hero Weapon Arsenal", category: "Tech", description: "Carries a shield, katana, bow, wrist claws, and energy projections simulating stolen gadgets.", rating: 86 },
         { name: "Tactical Prediction Engine", category: "Intellect", description: "Anticipates enemy moves seconds early simply by recognizing classic martial patterns.", rating: 90 },

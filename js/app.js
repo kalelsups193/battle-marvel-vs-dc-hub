@@ -930,7 +930,7 @@
             class="poll-fighter-btn ${universeClass(left.universe)} ${counts.myVote === "left" ? "selected" : ""}"
             data-action="poll-vote" data-poll-id="${escapeHtml(poll.id)}" data-side="left"
             ${leftDisabled ? "disabled" : ""}>
-            <img class="poll-portrait" src="${escapeHtml(left.imageUrl)}" alt="${escapeHtml(left.name)}" loading="lazy" data-char-id="${escapeHtml(left.id)}">
+            <img class="poll-portrait" src="${escapeHtml(poll.leftImageUrl || (poll.usePeakForm && left.strongestForm && left.strongestForm.imageUrl) || left.imageUrl)}" alt="${escapeHtml(poll.leftLabel)}" loading="lazy" data-char-id="${escapeHtml(left.id)}">
             <span class="poll-fighter-name">${escapeHtml(poll.leftLabel)}</span>
             <span class="poll-fighter-vote-lbl">${
               isBusy ? "Saving…"
@@ -946,7 +946,7 @@
             class="poll-fighter-btn ${universeClass(right.universe)} ${counts.myVote === "right" ? "selected" : ""}"
             data-action="poll-vote" data-poll-id="${escapeHtml(poll.id)}" data-side="right"
             ${rightDisabled ? "disabled" : ""}>
-            <img class="poll-portrait" src="${escapeHtml(right.imageUrl)}" alt="${escapeHtml(right.name)}" data-char-id="${escapeHtml(right.id)}">
+            <img class="poll-portrait" src="${escapeHtml(poll.rightImageUrl || (poll.usePeakForm && right.strongestForm && right.strongestForm.imageUrl) || right.imageUrl)}" alt="${escapeHtml(poll.rightLabel)}" data-char-id="${escapeHtml(right.id)}">
             <span class="poll-fighter-name">${escapeHtml(poll.rightLabel)}</span>
             <span class="poll-fighter-vote-lbl">${
               isBusy ? "Saving…"
@@ -1368,7 +1368,7 @@
         <!-- Fighter Left -->
         <article class="fighter-panel ${verdict.winnerSide === "left" ? "is-winner" : ""}">
           <div class="fighter-media">
-            <img src="${escapeHtml(left.imageUrl)}" alt="${escapeHtml(left.name)}" data-char-id="${escapeHtml(left.id)}">
+            <img src="${escapeHtml(mode === "peak" && left.strongestForm && left.strongestForm.imageUrl ? left.strongestForm.imageUrl : left.imageUrl)}" alt="${escapeHtml(mode === "peak" ? left.strongestForm.name : left.name)}" data-char-id="${escapeHtml(left.id)}">
             <div class="fighter-badges">
               <span class="badge ${universeBadgeClass(left.universe)}">${escapeHtml(left.universe)}</span>
               <span class="badge ${alignmentBadgeClass(left.alignment)}">${escapeHtml(left.alignment)}</span>
@@ -1398,7 +1398,7 @@
         <!-- Fighter Right -->
         <article class="fighter-panel ${verdict.winnerSide === "right" ? "is-winner" : ""}">
           <div class="fighter-media">
-            <img src="${escapeHtml(right.imageUrl)}" alt="${escapeHtml(right.name)}" data-char-id="${escapeHtml(right.id)}">
+            <img src="${escapeHtml(mode === "peak" && right.strongestForm && right.strongestForm.imageUrl ? right.strongestForm.imageUrl : right.imageUrl)}" alt="${escapeHtml(mode === "peak" ? right.strongestForm.name : right.name)}" data-char-id="${escapeHtml(right.id)}">
             <div class="fighter-badges">
               <span class="badge ${universeBadgeClass(right.universe)}">${escapeHtml(right.universe)}</span>
               <span class="badge ${alignmentBadgeClass(right.alignment)}">${escapeHtml(right.alignment)}</span>
@@ -1760,10 +1760,13 @@
         <section>
           <div class="strongest-box">
             <div class="strongest-head">
-              <div>
-                <span class="badge badge-tier">Most Powerful Version</span>
-                <h4>${escapeHtml(c.strongestForm.name)}</h4>
-                <div class="strongest-source">Key Comic / Arc: ${escapeHtml(c.strongestForm.source)}</div>
+              <div class="strongest-title-group">
+                ${c.strongestForm.imageUrl ? `<img class="strongest-portrait" src="${escapeHtml(c.strongestForm.imageUrl)}" alt="${escapeHtml(c.strongestForm.name)}" loading="lazy">` : ""}
+                <div>
+                  <span class="badge badge-tier">Most Powerful Version</span>
+                  <h4>${escapeHtml(c.strongestForm.name)}</h4>
+                  <div class="strongest-source">Key Comic / Arc: ${escapeHtml(c.strongestForm.source)}</div>
+                </div>
               </div>
               <span class="badge badge-source" style="color:#fde68a; border-color:rgba(245,184,65,0.35);">
                 ${escapeHtml(c.strongestForm.powerScale)}

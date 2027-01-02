@@ -8885,6 +8885,36 @@ main#app-views {
   }
 }
 
+/* Peak Form / Most Powerful Version Portrait Thumbnail */
+.strongest-title-group {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.strongest-portrait {
+  width: 78px;
+  height: 78px;
+  border-radius: 12px;
+  object-fit: cover;
+  object-position: top center;
+  flex-shrink: 0;
+  border: 2px solid rgba(245, 184, 65, 0.72);
+  box-shadow: 0 0 20px rgba(245, 184, 65, 0.3);
+}
+
+@media (max-width: 560px) {
+  .strongest-title-group {
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .strongest-portrait {
+    width: 62px;
+    height: 62px;
+  }
+}
+
+
 
 
 

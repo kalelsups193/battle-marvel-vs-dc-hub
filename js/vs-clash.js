@@ -186,6 +186,8 @@
     const tierR = getPowerTierLabel(rightChar, mode);
     const leftName = mode === "peak" && leftChar.strongestForm ? leftChar.strongestForm.name : leftChar.name;
     const rightName = mode === "peak" && rightChar.strongestForm ? rightChar.strongestForm.name : rightChar.name;
+    const leftImgUrl = mode === "peak" && leftChar.strongestForm && leftChar.strongestForm.imageUrl ? leftChar.strongestForm.imageUrl : leftChar.imageUrl;
+    const rightImgUrl = mode === "peak" && rightChar.strongestForm && rightChar.strongestForm.imageUrl ? rightChar.strongestForm.imageUrl : rightChar.imageUrl;
     const tagline = buildTagline(leftChar, rightChar, mode);
 
     prevBodyOverflow = document.body.style.overflow;
@@ -210,7 +212,7 @@
         <!-- Left / Top Fighter Panel -->
         <div class="vsc-panel vsc-panel--left ${auraL.cls}">
           <div class="vsc-panel-inner">
-            <img class="vsc-portrait" src="${escapeHtml(leftChar.imageUrl)}" alt="${escapeHtml(leftChar.name)}" data-side="left">
+            <img class="vsc-portrait" src="${escapeHtml(leftImgUrl)}" alt="${escapeHtml(leftName)}" data-side="left">
             <div class="vsc-panel-scrim"></div>
             <div class="vsc-aura-edge"></div>
             <div class="vsc-meta vsc-meta--left">
@@ -227,7 +229,7 @@
         <!-- Right / Bottom Fighter Panel -->
         <div class="vsc-panel vsc-panel--right ${auraR.cls}">
           <div class="vsc-panel-inner">
-            <img class="vsc-portrait" src="${escapeHtml(rightChar.imageUrl)}" alt="${escapeHtml(rightChar.name)}" data-side="right">
+            <img class="vsc-portrait" src="${escapeHtml(rightImgUrl)}" alt="${escapeHtml(rightName)}" data-side="right">
             <div class="vsc-panel-scrim"></div>
             <div class="vsc-aura-edge"></div>
             <div class="vsc-meta vsc-meta--right">

@@ -864,7 +864,7 @@
         { name: "Unbreakable Faith & Heart", category: "Mental", description: "Stays fearless against demons, Bastion, and literal Hellish threats.", rating: 90 }
       ],
       strongestForm: {
-        name: "Uncanny Spider-Man / Hopesword Nightcrawler",
+        name: "Uncanny Spider Man / Hopesword Nightcrawler",
         source: "X-Men: Blue & Uncanny Spider-Man (2023)",
         powerScale: "Omega-Tier Mystic Teleporter",
         description: "Armed with the enchanted Hopesword forged from his soul—and unleashing full Brimstone teleport range across continents without fatigue—Kurt can sever demonic magic, blink giant kaiju into orbit, and solo entire Sentinel strike teams effortlessly.",
@@ -1392,16 +1392,16 @@
       alignment: "Antihero / Ally",
       tier: "Alpha",
       tagline: "Symbiote Antihero & Heir to the King in Black",
-      imageUrl: "assets/characters/venom.svg",
+      imageUrl: "/images/venom.jpg",
       theme: { primary: "#f8fafc", secondary: "#0f172a", accent: "#60a5fa", bgDark: "#07090e", emblem: "symbiote", monogram: "VN" },
       origin: {
         sourceMedia: "Comics · Amazing Spider-Man #300 (1988) & King in Black (2021)",
         era: "Modern Age",
-        summary: "Disgraced journalist Eddie Brock united with the alien Klyntar symbiote rejected by Spider-Man, sharing a fierce vengeance that forged Venom. Over time, Eddie evolved from Spider-Man's deadliest dark mirror into the Lethal Protector—and ultimately defeated Knull himself to claim the cosmic throne."
+        summary: "Disgraced journalist Eddie Brock united with the alien Klyntar symbiote rejected by Spider Man, sharing a fierce vengeance that forged Venom. Over time, Eddie evolved from Spider Man's deadliest dark mirror into the Lethal Protector—and ultimately defeated Knull himself to claim the cosmic throne."
       },
       stats: { strength: 82, speed: 82, durability: 86, intelligence: 74, energy: 38, combat: 84 },
       powers: [
-        { name: "Klyntar Symbiote Strength", category: "Physical", description: "Stronger than Spider-Man; throws armored vans, leaps skyscrapers, and snaps chains effortlessly.", rating: 82 },
+        { name: "Klyntar Symbiote Strength", category: "Physical", description: "Stronger than Spider Man; throws armored vans, leaps skyscrapers, and snaps chains effortlessly.", rating: 82 },
         { name: "Tendrils, Blades & Webbing", category: "Offense", description: "Shapes organic shields, axes, parachutes, and infinite dark webbing directly from living mass.", rating: 85 },
         { name: "Spider-Sense Immunity", category: "Mobility", description: "Completely invisible to Peter's danger sense while mimicking wall-crawling and stealth.", rating: 90 },
         { name: "Regeneration & Camouflage", category: "Defense", description: "Heals bullets and stab wounds instantly while mimicking civilian clothes or total darkness.", rating: 86 },
@@ -1802,7 +1802,7 @@
         { name: "Goblin Formula Enhancement", category: "Physical", description: "Grants 9-ton strength, rapid healing, super-reflexes, and psychotic pain immunity.", rating: 72 },
         { name: "Goblin Glider & Pumpkin Bombs", category: "Tech", description: "Agile jet-wing glider loaded with razor bats, incendiary pumpkins, and toxin grenades.", rating: 84 },
         { name: "Master Manipulator & Genius", category: "Intellect", description: "Toppled S.H.I.E.L.D. during Secret Invasion to establish H.A.M.M.E.R. and Dark Avengers.", rating: 94 },
-        { name: "Unpredictable Brutality", category: "Combat", description: "Matches Spider-Man's agility with merciless psychological torture and lethal traps.", rating: 82 },
+        { name: "Unpredictable Brutality", category: "Combat", description: "Matches Spider Man's agility with merciless psychological torture and lethal traps.", rating: 82 },
         { name: "Corporate & Dark Tech Access", category: "Tech", description: "Engineers Sentry-killers, Iron Patriot armors, and specialized symbiote weapons.", rating: 86 }
       ],
       strongestForm: {
@@ -1943,7 +1943,7 @@
       },
       stats: { strength: 88, speed: 86, durability: 88, intelligence: 62, energy: 46, combat: 84 },
       powers: [
-        { name: "Blood-Bonded Symbiote Might", category: "Physical", description: "Stronger than Spider-Man and Venom combined; rips armored trucks apart effortlessly.", rating: 88 },
+        { name: "Blood-Bonded Symbiote Might", category: "Physical", description: "Stronger than Spider Man and Venom combined; rips armored trucks apart effortlessly.", rating: 88 },
         { name: "Razor Shape-Shifting Weapons", category: "Offense", description: "Launches axes, hooks, spikes, and lethal detached blade darts in 360-degree swarms.", rating: 90 },
         { name: "Chaotic Regeneration", category: "Defense", description: "Survives total decapitation, tearing in half by Sentry, and lethal blasts.", rating: 90 },
         { name: "Sonic/Fire Adaptation", category: "Defense", description: "More resistant to heat than Venom—later forms achieved total immunity to fire and sound.", rating: 82 },
@@ -2051,7 +2051,7 @@
       },
       stats: { strength: 62, speed: 44, durability: 64, intelligence: 91, energy: 24, combat: 88 },
       powers: [
-        { name: "Dense Solid-Muscle Power", category: "Physical", description: "Looks bulky but moves with shocking speed—crushes skulls, breaks concrete, and grapples Spider-Man.", rating: 66 },
+        { name: "Dense Solid-Muscle Power", category: "Physical", description: "Looks bulky but moves with shocking speed—crushes skulls, breaks concrete, and grapples Spider Man.", rating: 66 },
         { name: "Criminal Empire Mastermind", category: "Intellect", description: "Commands politicians, judges, ninjas, and assassins—even elected Mayor of New York City.", rating: 92 },
         { name: "Laser/Gas Cane & Armor Vest", category: "Tech", description: "Custom Kevlar business suits deflect knives and bullets while his cane fires vaporizing beams.", rating: 68 },
         { name: "Sumo & Grappling Combat", category: "Combat", description: "Outfought Red Skull and regularly dominates rooms full of trained martial artists.", rating: 88 },

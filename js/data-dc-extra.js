@@ -18,7 +18,7 @@
       alignment: "Hero",
       tier: "Cosmic",
       tagline: "Forensic Scientist Who Generates the Speed Force",
-      imageUrl: "assets/characters/flash-barry.svg",
+      imageUrl: "/images/flash.jpg",
       theme: { primary: "#e62429", secondary: "#f5b841", accent: "#fde047", bgDark: "#160708", emblem: "flash-bolt", monogram: "BA" },
       origin: {
         sourceMedia: "Comics · Showcase #4 (1956), Flashpoint & CW/DCEU Flash",
@@ -414,7 +414,7 @@
       alignment: "Hero",
       tier: "Cosmic",
       tagline: "Fierce Kryptonian Champion With Untapped Solar Might",
-      imageUrl: "assets/characters/supergirl.svg",
+      imageUrl: "/images/supergirl.jpg",
       theme: { primary: "#0476f2", secondary: "#e62429", accent: "#f5c542", bgDark: "#061224", emblem: "diamond-s", monogram: "SG" },
       origin: {
         sourceMedia: "Comics · Action Comics #252 (1959), Woman of Tomorrow & CW Supergirl",

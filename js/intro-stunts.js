@@ -288,7 +288,7 @@
     if (replayBtn) {
       replayBtn.addEventListener("click", () => {
         const picked = playStunt();
-        notify(`Replaying ${picked === "spiderman" ? "Spider-Man" : picked === "batman" ? "Batman" : "Superman"} intro!`);
+        notify(`Replaying ${picked === "spiderman" ? "Spider Man" : picked === "batman" ? "Batman" : "Superman"} intro!`);
       });
     }
 
