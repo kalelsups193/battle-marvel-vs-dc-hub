@@ -21,7 +21,7 @@ window.BATTLE_HUB_DATA = {
       tier: "Cosmic",
       tagline: "The Last Son of Krypton & Symbol of Hope",
       // Replace with your own image URL or local file (e.g., "assets/characters/superman.jpg")
-      imageUrl: "assets/characters/superman.svg",
+      imageUrl: "/images/superman.jpg",
       theme: {
         primary: "#0476f2",
         secondary: "#e62429",
@@ -201,7 +201,7 @@ window.BATTLE_HUB_DATA = {
       alignment: "Hero",
       tier: "Omega",
       tagline: "Warrior Princess of the Amazons & God of War",
-      imageUrl: "assets/characters/wonder-woman.svg",
+      imageUrl: "/images/wonder-woman.jpg",
       theme: {
         primary: "#c92a2a",
         secondary: "#f5b841",

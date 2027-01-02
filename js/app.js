@@ -1086,6 +1086,16 @@
     if (chosen) input.value = chosen.name;
   }
 
+  function triggerVsClash() {
+    if (window.VsClash && typeof window.VsClash.play === "function") {
+      const left = getChar(state.arenaLeftId);
+      const right = getChar(state.arenaRightId);
+      if (left && right) {
+        window.VsClash.play(left, right, { mode: state.arenaMode });
+      }
+    }
+  }
+
   function selectComboFighter(side, charId) {
     if (side === "left") state.arenaLeftId = charId;
     else state.arenaRightId = charId;
@@ -1095,7 +1105,7 @@
     updateCompareCountBadges();
     renderRoster();
     renderArena();
-    showToast(`Loaded ${getChar(charId).name} into ${side === "left" ? "Left" : "Right"} corner.`);
+    triggerVsClash();
   }
 
   function populateArenaDropdowns() {
@@ -2166,6 +2176,14 @@
 
     // Arena controls (combobox inputs are bound in populateArenaDropdowns)
 
+    const fightBtn = document.getElementById("arena-fight-btn");
+    if (fightBtn) {
+      fightBtn.addEventListener("click", () => {
+        renderArena();
+        triggerVsClash();
+      });
+    }
+
     document.getElementById("arena-swap-btn").addEventListener("click", () => {
       const tmp = state.arenaLeftId;
       state.arenaLeftId = state.arenaRightId;
@@ -2186,7 +2204,7 @@
       syncArenaDropdowns();
       renderRoster();
       renderArena();
-      showToast(`Random clash: ${CHARACTERS[i].name} vs ${CHARACTERS[j].name}!`);
+      triggerVsClash();
     });
 
     document.querySelectorAll("[data-arena-mode]").forEach((btn) => {
@@ -2270,6 +2288,7 @@
           renderRoster();
           renderArena();
           jumpToCompare(true);
+          triggerVsClash();
           break;
         case "arena-vote":
           handleArenaVote(target.dataset.side);
@@ -2283,7 +2302,7 @@
           renderRoster();
           renderArena();
           closeModal("picker-modal");
-          showToast(`Loaded ${getChar(cid).name} into ${state.pickerTarget === "left" ? "Left" : "Right"} corner.`);
+          triggerVsClash();
           break;
         }
         case "modal-compare-now":
@@ -2300,6 +2319,7 @@
           renderArena();
           closeModal("detail-modal");
           jumpToCompare(true);
+          triggerVsClash();
           break;
         }
       }
@@ -3021,6 +3041,7 @@
         renderRoster();
         renderArena();
         jumpToCompare(true);
+        triggerVsClash();
       },
       goToRoute: (r) => applyRoute(r, true)
     };

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=20">
+  <link rel="stylesheet" href="css/styles.css?v=23">
 </head>
 <body>
   <!-- Persistent Top Navigation Bar -->
@@ -508,7 +508,7 @@
                 <label for="combo-input-left" class="picker-label">Fighter 01 (Left Corner)</label>
                 <div class="combo-wrap" data-side="left" id="combo-wrap-left">
                   <div class="combo-input-box">
-                    <img id="combo-thumb-left" class="combo-selected-thumb" src="assets/characters/superman.svg" alt="">
+                    <img id="combo-thumb-left" class="combo-selected-thumb" src="/images/superman.jpg" alt="">
                     <input
                       type="text"
                       id="combo-input-left"
@@ -540,13 +540,19 @@
                 </div>
               </div>
 
-              <!-- Quick Swap & Random Controls -->
+              <!-- Compare / Fight, Quick Swap & Random Controls -->
               <div class="arena-mid-actions">
-                <button type="button" class="btn btn-swap" id="arena-swap-btn" title="Swap Fighters" aria-label="Swap Fighters">
-                  <span aria-hidden="true">⇄</span>
-                  <span>Swap</span>
+                <button type="button" class="btn-fight" id="arena-fight-btn" title="Trigger Battle Face-Off intro" aria-label="Compare and Fight">
+                  <span aria-hidden="true">&#9876;</span>
+                  <span>Compare / Fight</span>
                 </button>
-                <button type="button" class="btn btn-secondary btn-sm" id="arena-random-btn">Random Fight</button>
+                <div class="arena-mid-sub">
+                  <button type="button" class="btn btn-swap btn-sm" id="arena-swap-btn" title="Swap Fighters" aria-label="Swap Fighters">
+                    <span aria-hidden="true">⇄</span>
+                    <span>Swap</span>
+                  </button>
+                  <button type="button" class="btn btn-secondary btn-sm" id="arena-random-btn">Random</button>
+                </div>
               </div>
 
               <!-- Searchable Combobox: Fighter 2 -->
@@ -825,7 +831,7 @@
   <!-- Toast Notifications -->
   <div class="toast-container" id="toast-container" aria-live="polite"></div>
 
-  <script src="js/data.js?v=4"></script>
+  <script src="js/data.js?v=5"></script>
   <script src="js/data-marvel-extra.js"></script>
   <script src="js/data-dc-extra.js"></script>
   <script src="js/data-more-chars.js"></script>
@@ -833,7 +839,7 @@
   <script src="js/data-weapons.js"></script>
   <script src="js/data-inspired.js?v=1"></script>
   <script src="js/data-enrichment.js?v=6"></script>
-  <script src="js/image-manifest.js?v=5"></script>
+  <script src="js/image-manifest.js?v=6"></script>
   <script src="js/weapon-image-manifest.js"></script>
   <script src="js/portraits.js?v=5"></script>
   <script src="js/weapon-portraits.js"></script>
@@ -841,7 +847,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="js/debates.js?v=13"></script>
-  <script src="js/app.js?v=18"></script>
+  <script src="js/vs-clash.js?v=1"></script>
+  <script src="js/app.js?v=19"></script>
   <script src="js/news-hub.js?v=1"></script>
   <script src="js/intro-stunts.js?v=1"></script>
 </body>
